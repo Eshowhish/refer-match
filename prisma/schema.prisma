@@ -57,7 +57,7 @@ enum NotificationType {
 model User {
   id            String    @id @default(cuid())
   name          String?
-  displayName   String
+  displayName   String    @default("LINE 用戶")
   email         String?   @unique
   emailVerified DateTime?
   image         String?

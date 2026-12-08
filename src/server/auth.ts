@@ -13,6 +13,11 @@ if (process.env.AUTH_LINE_ID && process.env.AUTH_LINE_SECRET) {
     Line({
       clientId: process.env.AUTH_LINE_ID,
       clientSecret: process.env.AUTH_LINE_SECRET,
+      authorization: {
+        params: {
+          scope: "profile openid",
+        },
+      },
       profile(profile) {
         return {
           id: profile.sub,
@@ -60,11 +65,22 @@ if (isDevAuthEnabled()) {
 
 export const authConfig: NextAuthConfig = {
   adapter: PrismaAdapter(prisma),
+  trustHost: true,
   session: { strategy: "jwt" },
   pages: {
     signIn: "/login",
   },
   providers,
+  events: {
+    async createUser({ user }) {
+      if (user.id && user.name) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { displayName: user.name },
+        });
+      }
+    },
+  },
   callbacks: {
     async jwt({ token, user }) {
       if (user?.id) {
