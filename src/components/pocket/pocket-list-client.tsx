@@ -3,7 +3,15 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { EndorsementTier } from "@prisma/client";
-import { Plus, Link2, Check, Pencil, Trash2, Phone, MessageCircle } from "lucide-react";
+import {
+  Plus,
+  Link2,
+  Check,
+  Pencil,
+  Trash2,
+  Phone,
+  MessageCircle,
+} from "lucide-react";
 import type { PocketListItemDTO } from "@/server/dto/provider.dto";
 import { getCategoryLabel } from "@/lib/taxonomy";
 import {
@@ -11,6 +19,9 @@ import {
   removeFromPocketListAction,
   updateEndorsementAction,
 } from "@/app/(main)/pocket/actions";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
+import { Toast, type ToastState } from "@/components/ui/toast";
+import { Avatar } from "@/components/ui/avatar";
 import { ProxyProviderForm } from "./proxy-provider-form";
 
 export function PocketListClient({
@@ -18,7 +29,11 @@ export function PocketListClient({
 }: {
   initialItems: PocketListItemDTO[];
 }) {
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showCreateSheet, setShowCreateSheet] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{
+    endorsementId: string;
+    providerName: string;
+  } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTier, setEditTier] = useState<EndorsementTier>(
     EndorsementTier.PERSONALLY_HIRED
@@ -26,14 +41,13 @@ export function PocketListClient({
   const [editComment, setEditComment] = useState("");
   const [claimLinks, setClaimLinks] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
   const [isPending, startTransition] = useTransition();
 
   function startEdit(item: PocketListItemDTO) {
     setEditingId(item.endorsementId);
     setEditTier(item.tier);
     setEditComment(item.comment);
-    setFeedbackMsg(null);
   }
 
   function handleSaveEdit(endorsementId: string) {
@@ -44,34 +58,33 @@ export function PocketListClient({
         comment: editComment,
       });
       if (!res.ok) {
-        setFeedbackMsg(res.error);
+        setToast({ message: res.error, variant: "error" });
         return;
       }
       setEditingId(null);
-      setFeedbackMsg("已更新推薦內容");
+      setToast({ message: "已更新推薦內容" });
     });
   }
 
-  function handleRemove(endorsementId: string, providerName: string) {
-    if (!confirm(`確定要將「${providerName}」移出你的口袋名單嗎？`)) {
-      return;
-    }
+  function handleConfirmRemove() {
+    if (!pendingDelete) return;
+    const target = pendingDelete;
     startTransition(async () => {
-      const res = await removeFromPocketListAction(endorsementId);
+      const res = await removeFromPocketListAction(target.endorsementId);
+      setPendingDelete(null);
       if (!res.ok) {
-        setFeedbackMsg(res.error);
+        setToast({ message: res.error, variant: "error" });
         return;
       }
-      setFeedbackMsg("已從口袋名單移除");
+      setToast({ message: `已將「${target.providerName}」移出口袋名單` });
     });
   }
 
   function handleGenerateClaimLink(providerId: string) {
-    setFeedbackMsg(null);
     startTransition(async () => {
       const res = await generateClaimLinkAction(providerId);
       if (!res.ok) {
-        setFeedbackMsg(res.error);
+        setToast({ message: res.error, variant: "error" });
         return;
       }
       const fullUrl = `${window.location.origin}${res.data.claimPath}`;
@@ -79,15 +92,18 @@ export function PocketListClient({
       try {
         await navigator.clipboard.writeText(fullUrl);
         setCopiedId(providerId);
+        setToast({ message: "已複製師傅認領連結，可直接貼給師傅！" });
         setTimeout(() => setCopiedId(null), 2500);
       } catch {
-        // Clipboard API may be unavailable in non-HTTPS contexts
+        setToast({ message: "已產生師傅認領連結" });
       }
     });
   }
 
   return (
     <div className="space-y-4">
+      <Toast toast={toast} onClear={() => setToast(null)} />
+
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-lg font-bold text-slate-900">我的口袋名單</h1>
@@ -95,37 +111,65 @@ export function PocketListClient({
             收錄你信任的好師傅，讓一度與二度熟人搜尋得到
           </p>
         </div>
-        {!showCreateForm && (
-          <button
-            type="button"
-            onClick={() => setShowCreateForm(true)}
-            className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-800"
-          >
-            <Plus className="h-4 w-4" />
-            新增師傅
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setShowCreateSheet(true)}
+          className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-800"
+        >
+          <Plus className="h-4 w-4" />
+          新增師傅
+        </button>
       </div>
 
-      {feedbackMsg && (
-        <div className="rounded-xl bg-teal-50 px-3.5 py-2 text-xs font-medium text-teal-800">
-          {feedbackMsg}
-        </div>
-      )}
-
-      {showCreateForm && (
+      {/* Create Provider Bottom Sheet */}
+      <BottomSheet
+        open={showCreateSheet}
+        title="新增口袋師傅（30 秒代建名片）"
+        onClose={() => setShowCreateSheet(false)}
+      >
         <ProxyProviderForm
           onSuccess={(mergedExisting) => {
-            setShowCreateForm(false);
-            setFeedbackMsg(
-              mergedExisting
-                ? "系統偵測到此師傅已有熟人建立，已自動合併並疊加你的口碑背書！"
-                : "已成功新增師傅至口袋名單！"
-            );
+            setShowCreateSheet(false);
+            setToast({
+              message: mergedExisting
+                ? "偵測到既有師傅，已自動合併並疊加你的口碑背書！"
+                : "已成功新增師傅至口袋名單！",
+            });
           }}
-          onCancel={() => setShowCreateForm(false)}
+          onCancel={() => setShowCreateSheet(false)}
         />
-      )}
+      </BottomSheet>
+
+      {/* Delete Confirmation Bottom Sheet */}
+      <BottomSheet
+        open={Boolean(pendingDelete)}
+        title="移出口袋名單"
+        onClose={() => setPendingDelete(null)}
+      >
+        <div className="space-y-4">
+          <p className="text-sm leading-relaxed text-slate-700">
+            確定要將「<strong>{pendingDelete?.providerName}</strong>
+            」移出你的口袋名單嗎？移除後你的好友將不會再看到你對此師傅的推薦。
+          </p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setPendingDelete(null)}
+              className="flex-1 rounded-xl border border-slate-200 py-2.5 text-xs font-semibold text-slate-700"
+            >
+              取消
+            </button>
+            <button
+              type="button"
+              disabled={isPending}
+              onClick={handleConfirmRemove}
+              className="flex-1 rounded-xl bg-rose-600 py-2.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+            >
+              {isPending ? "移除中..." : "確認移除"}
+            </button>
+          </div>
+        </div>
+      </BottomSheet>
 
       {initialItems.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
@@ -135,15 +179,13 @@ export function PocketListClient({
           <p className="mt-1 text-xs text-slate-500">
             30 秒記錄你合作過的好師傅，幫朋友省去踩雷風險！
           </p>
-          {!showCreateForm && (
-            <button
-              type="button"
-              onClick={() => setShowCreateForm(true)}
-              className="mt-4 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white"
-            >
-              立即新增第一位師傅
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setShowCreateSheet(true)}
+            className="mt-4 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white"
+          >
+            立即新增第一位師傅
+          </button>
         </div>
       ) : (
         <div className="space-y-3">
@@ -157,33 +199,36 @@ export function PocketListClient({
                 className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900">
-                      {item.provider.name}
-                    </h2>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <span
-                        className={
-                          item.tier === EndorsementTier.PERSONALLY_HIRED
-                            ? "rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800"
-                            : "rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600"
-                        }
-                      >
-                        {item.tier === EndorsementTier.PERSONALLY_HIRED
-                          ? "★ 親自雇用過"
-                          : "認識但未雇用"}
-                      </span>
-                      <span
-                        className={
-                          item.provider.claimStatus === "CLAIMED"
-                            ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700"
-                            : "rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700"
-                        }
-                      >
-                        {item.provider.claimStatus === "CLAIMED"
-                          ? "師傅已認領"
-                          : "待認領名片"}
-                      </span>
+                  <div className="flex items-start gap-3">
+                    <Avatar name={item.provider.name} />
+                    <div>
+                      <h2 className="text-base font-bold text-slate-900">
+                        {item.provider.name}
+                      </h2>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={
+                            item.tier === EndorsementTier.PERSONALLY_HIRED
+                              ? "rounded-full bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800"
+                              : "rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600"
+                          }
+                        >
+                          {item.tier === EndorsementTier.PERSONALLY_HIRED
+                            ? "★ 親自雇用過"
+                            : "認識但未雇用"}
+                        </span>
+                        <span
+                          className={
+                            item.provider.claimStatus === "CLAIMED"
+                              ? "rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700"
+                              : "rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700"
+                          }
+                        >
+                          {item.provider.claimStatus === "CLAIMED"
+                            ? "師傅已認領"
+                            : "待認領名片"}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
@@ -200,7 +245,10 @@ export function PocketListClient({
                       type="button"
                       disabled={isPending}
                       onClick={() =>
-                        handleRemove(item.endorsementId, item.provider.name)
+                        setPendingDelete({
+                          endorsementId: item.endorsementId,
+                          providerName: item.provider.name,
+                        })
                       }
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
                       aria-label="移除"

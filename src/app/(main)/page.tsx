@@ -103,6 +103,7 @@ export default async function HomePage({
         initialCategory={category}
         initialArea={area}
         initialKeyword={keyword}
+        userRegion={user?.region ?? null}
       />
     </div>
   );

@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EndorsementTier } from "@prisma/client";
-import { Search, Lock, Unlock, ShieldCheck, Share2, UserPlus } from "lucide-react";
+import { Search, Lock, Unlock, ShieldCheck, Share2, UserPlus, MapPin } from "lucide-react";
 import type { ProviderSearchResultDTO } from "@/server/dto/search.dto";
 import {
   SERVICE_AREA_GROUPS,
@@ -12,6 +12,7 @@ import {
   getCategoryLabel,
 } from "@/lib/taxonomy";
 import { unlockProviderAction } from "@/app/(main)/actions";
+import { Avatar } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
 export function TrustSearchClient({
@@ -19,11 +20,13 @@ export function TrustSearchClient({
   initialCategory,
   initialArea,
   initialKeyword,
+  userRegion,
 }: {
   results: ProviderSearchResultDTO[];
   initialCategory: string;
   initialArea: string;
   initialKeyword: string;
+  userRegion?: string | null;
 }) {
   const router = useRouter();
   const [keyword, setKeyword] = useState(initialKeyword);
@@ -91,34 +94,55 @@ export function TrustSearchClient({
           </button>
         </form>
 
-        {/* Area selector */}
-        <div className="flex items-center gap-2">
-          <label
-            htmlFor="area-filter"
-            className="shrink-0 text-xs font-semibold text-slate-600"
-          >
-            服務地區
-          </label>
-          <select
-            id="area-filter"
-            value={initialArea}
-            onChange={(e) => updateFilters({ area: e.target.value })}
-            className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-teal-600"
-          >
-            <option value="">全部地區</option>
-            {SERVICE_AREA_GROUPS.map((group) => (
-              <optgroup key={group.city} label={group.city}>
-                {group.districts.map((district) => {
-                  const full = `${group.city}${district}`;
-                  return (
-                    <option key={full} value={full}>
-                      {full}
-                    </option>
-                  );
-                })}
-              </optgroup>
-            ))}
-          </select>
+        {/* Area selector + My Region Quick Chip */}
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <label
+              htmlFor="area-filter"
+              className="shrink-0 text-xs font-semibold text-slate-600"
+            >
+              服務地區
+            </label>
+            <select
+              id="area-filter"
+              value={initialArea}
+              onChange={(e) => updateFilters({ area: e.target.value })}
+              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 outline-none focus:border-teal-600"
+            >
+              <option value="">全部地區</option>
+              {SERVICE_AREA_GROUPS.map((group) => (
+                <optgroup key={group.city} label={group.city}>
+                  {group.districts.map((district) => {
+                    const full = `${group.city}${district}`;
+                    return (
+                      <option key={full} value={full}>
+                        {full}
+                      </option>
+                    );
+                  })}
+                </optgroup>
+              ))}
+            </select>
+            {userRegion && (
+              <button
+                type="button"
+                onClick={() =>
+                  updateFilters({
+                    area: initialArea === userRegion ? "" : userRegion,
+                  })
+                }
+                className={cn(
+                  "inline-flex shrink-0 items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition",
+                  initialArea === userRegion
+                    ? "border-teal-700 bg-teal-50 text-teal-800"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-teal-400"
+                )}
+              >
+                <MapPin className="h-3 w-3" />
+                我的地區
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Category pills */}
@@ -244,9 +268,12 @@ export function TrustSearchClient({
 
               <div className="space-y-2.5 p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <h3 className="text-base font-bold text-slate-900">
-                    {item.name}
-                  </h3>
+                  <div className="flex items-center gap-2.5">
+                    <Avatar name={item.name} size="sm" />
+                    <h3 className="text-base font-bold text-slate-900">
+                      {item.name}
+                    </h3>
+                  </div>
                   <span
                     className={
                       item.claimStatus === "CLAIMED"

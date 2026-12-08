@@ -8,10 +8,9 @@ import { cn } from "@/lib/utils";
 
 export function ProxyProviderForm({
   onSuccess,
-  onCancel,
 }: {
   onSuccess: (mergedExisting: boolean) => void;
-  onCancel: () => void;
+  onCancel?: () => void;
 }) {
   const [isPending, startTransition] = useTransition();
   const [name, setName] = useState("");
@@ -71,23 +70,7 @@ export function ProxyProviderForm({
   }
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      className="space-y-4 rounded-2xl border border-teal-200 bg-white p-4 shadow-xs"
-    >
-      <div className="flex items-center justify-between">
-        <h2 className="text-sm font-bold text-slate-900">
-          新增口袋師傅（待認領名片）
-        </h2>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="text-xs text-slate-500 hover:text-slate-700"
-        >
-          取消
-        </button>
-      </div>
-
+    <form onSubmit={handleSubmit} className="space-y-4">
       {/* Name */}
       <div className="space-y-1">
         <label className="block text-xs font-semibold text-slate-700">

@@ -6,6 +6,31 @@ export const runtime = "nodejs";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
+async function loadNotoSansTCSubset(text: string): Promise<ArrayBuffer | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const cssUrl = `https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@700&text=${encodeURIComponent(text)}`;
+    const cssRes = await fetch(cssUrl, {
+      signal: controller.signal,
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_6_8; de-at) AppleWebKit/533.21.1 (KHTML, like Gecko) Version/5.0.5 Safari/533.21.1",
+      },
+    });
+    clearTimeout(timer);
+    if (!cssRes.ok) return null;
+    const css = await cssRes.text();
+    const match = css.match(/src: url\(([^)]+)\) format\('(opentype|truetype)'\)/);
+    if (!match?.[1]) return null;
+    const fontRes = await fetch(match[1]);
+    if (!fontRes.ok) return null;
+    return await fontRes.arrayBuffer();
+  } catch {
+    return null;
+  }
+}
+
 export default async function OpenGraphImage({
   params,
 }: {
@@ -14,9 +39,16 @@ export default async function OpenGraphImage({
   const { token } = await params;
   const card = await requestCardService.getPublicRequestCard(token);
 
-  const categoryLabel = card ? getCategoryLabel(card.category) : "Local Service";
-  const areaLabel = card?.serviceArea ?? "Taiwan";
-  const seekerLabel = card?.seeker.displayName ?? "ReferMatch";
+  const categoryLabel = card ? getCategoryLabel(card.category) : "在地服務";
+  const areaLabel = card?.serviceArea ?? "台灣";
+  const seekerLabel = card?.seeker.displayName ?? "熟人好友";
+  const headline = `${seekerLabel} 正在找值得信賴的好師傅`;
+  const badgeText = "熟人求推薦卡";
+  const footerLeft = "點擊直接推薦認識的師傅，或幫轉傳給朋友";
+  const footerRight = "免下載 App";
+
+  const combinedText = `${categoryLabel}${areaLabel}${headline}${badgeText}${footerLeft}${footerRight}ReferMatchR`;
+  const fontData = await loadNotoSansTCSubset(combinedText);
 
   return new ImageResponse(
     (
@@ -27,13 +59,20 @@ export default async function OpenGraphImage({
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          background: "linear-gradient(135deg, #0f766e 0%, #115e59 60%, #134e4a 100%)",
+          background:
+            "linear-gradient(135deg, #0f766e 0%, #115e59 60%, #134e4a 100%)",
           padding: "56px 64px",
           color: "#ffffff",
-          fontFamily: "sans-serif",
+          fontFamily: fontData ? '"Noto Sans TC", sans-serif' : "sans-serif",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
           <div
             style={{
               display: "flex",
@@ -67,15 +106,22 @@ export default async function OpenGraphImage({
               padding: "10px 24px",
               borderRadius: 999,
               fontSize: 24,
-              fontWeight: 600,
+              fontWeight: 700,
             }}
           >
-            Trusted Referral Request
+            {badgeText}
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-          <div style={{ display: "flex", gap: "14px", fontSize: 28, fontWeight: 600 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "22px" }}>
+          <div
+            style={{
+              display: "flex",
+              gap: "14px",
+              fontSize: 28,
+              fontWeight: 700,
+            }}
+          >
             <span
               style={{
                 backgroundColor: "#ffffff",
@@ -97,8 +143,8 @@ export default async function OpenGraphImage({
               {areaLabel}
             </span>
           </div>
-          <div style={{ fontSize: 52, fontWeight: 800, lineHeight: 1.25 }}>
-            {seekerLabel} is looking for a trusted pro
+          <div style={{ fontSize: 52, fontWeight: 700, lineHeight: 1.25 }}>
+            {headline}
           </div>
         </div>
 
@@ -113,11 +159,25 @@ export default async function OpenGraphImage({
             color: "#ccfbf1",
           }}
         >
-          <span>Tap to recommend a pro or forward to a friend</span>
-          <span>No App Required</span>
+          <span>{footerLeft}</span>
+          <span>{footerRight}</span>
         </div>
       </div>
     ),
-    { ...size }
+    {
+      ...size,
+      ...(fontData
+        ? {
+            fonts: [
+              {
+                name: "Noto Sans TC",
+                data: fontData,
+                weight: 700,
+                style: "normal",
+              },
+            ],
+          }
+        : {}),
+    }
   );
 }
