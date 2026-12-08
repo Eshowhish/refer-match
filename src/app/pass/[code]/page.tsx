@@ -5,6 +5,7 @@ import { auth } from "@/server/auth";
 import { unlockPassService } from "@/server/services/unlock-pass.service";
 import { getCategoryLabel } from "@/lib/taxonomy";
 import { PassActionsClient } from "@/components/pass/pass-actions-client";
+import { FeedbackFormClient } from "@/components/pass/feedback-form-client";
 
 export const dynamic = "force-dynamic";
 
@@ -116,6 +117,14 @@ export default async function ReferralPassPage({
           </p>
         </div>
       </section>
+
+      {pass.isSeekerViewer && (
+        <FeedbackFormClient
+          passCode={pass.passCode}
+          providerName={pass.provider.name}
+          hasFeedback={pass.hasFeedback}
+        />
+      )}
     </main>
   );
 }

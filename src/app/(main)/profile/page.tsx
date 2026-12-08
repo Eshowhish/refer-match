@@ -5,6 +5,7 @@ import { prisma } from "@/server/db";
 import { providerService } from "@/server/services/provider.service";
 import { friendshipService } from "@/server/services/friendship.service";
 import { unlockPassService } from "@/server/services/unlock-pass.service";
+import { feedbackLedgerService } from "@/server/services/feedback-ledger.service";
 import { getCategoryLabel } from "@/lib/taxonomy";
 import { FriendInviteCard } from "@/components/profile/friend-invite-card";
 
@@ -14,20 +15,22 @@ export default async function ProfilePage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=/profile");
 
-  const [user, claimedProvider, friends, unlockedPasses] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: {
-        displayName: true,
-        region: true,
-        pointsBalance: true,
-        email: true,
-      },
-    }),
-    providerService.getClaimedProvider(session.user.id),
-    friendshipService.listFriends(session.user.id),
-    unlockPassService.listMyUnlockedPasses(session.user.id),
-  ]);
+  const [user, claimedProvider, friends, unlockedPasses, ledgerItems] =
+    await Promise.all([
+      prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: {
+          displayName: true,
+          region: true,
+          pointsBalance: true,
+          email: true,
+        },
+      }),
+      providerService.getClaimedProvider(session.user.id),
+      friendshipService.listFriends(session.user.id),
+      unlockPassService.listMyUnlockedPasses(session.user.id),
+      feedbackLedgerService.listRewardLedger(session.user.id),
+    ]);
 
   return (
     <div className="space-y-4">
@@ -44,6 +47,21 @@ export default async function ProfilePage() {
           <div className="mt-0.5 text-2xl font-bold text-amber-700">
             {user?.pointsBalance ?? 0} 點
           </div>
+          {ledgerItems.length > 0 && (
+            <ul className="mt-3 divide-y divide-amber-200/60 border-t border-amber-200/60 pt-2">
+              {ledgerItems.slice(0, 5).map((entry) => (
+                <li
+                  key={entry.id}
+                  className="flex items-start justify-between gap-2 py-1.5 text-[11px]"
+                >
+                  <span className="text-amber-900/90">{entry.reason}</span>
+                  <span className="shrink-0 font-bold text-amber-800">
+                    +{entry.pointsDelta}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
 
