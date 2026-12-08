@@ -1,35 +1,28 @@
 # ReferMatch 雲端部署與 LINE Login 上線指南
 
-本指南協助你將 ReferMatch V1 MVP 部署至 **Zeabur（推薦）** 或 **Railway**，並串接正式 **LINE Login OAuth 2.0** 開始找親友內測。
+本指南協助你將 ReferMatch V1 MVP 部署至 **Railway（推薦，單一容器 + PostgreSQL）** 或 **Vercel + Neon（免費額度高）**，並串接正式 **LINE Login OAuth 2.0** 開始找親友內測。
 
 ---
 
 ## Step 1：將專案推上 GitHub
 
-在 GitHub 建立一個新的 Private Repository（例如 `refer-match`），然後在本地專案目錄執行：
-
 ```bash
 cd ~/workspace/refer-match
-git remote add origin https://github.com/<你的帳號>/refer-match.git
 git push -u origin master
 ```
 
 ---
 
-## Step 2：在 Zeabur（推薦）或 Railway 建立服務
+## Step 2：在 Railway 建立服務（推薦）
 
-### 方案 A：Zeabur（推薦：介面全繁中、台灣連線快、一鍵 PostgreSQL）
-1. 登入 [Zeabur](https://zeabur.com/) → 建立新專案（選擇台灣或東京節點）。
-2. 點「新增服務」→ **PostgreSQL**（建立完成後記下連線字串 `DATABASE_URL`）。
-3. 點「新增服務」→ **Git** → 選擇你的 `refer-match` Repository（Zeabur 會自動偵測專案內的 `Dockerfile` 並建置）。
-4. 在 Web 服務的 **Networking** 分頁綁定一個免費 `*.zeabur.app` 網域（例如 `https://refermatch.zeabur.app`）。
+1. 前往 [Railway](https://railway.com/) → 使用 GitHub 登入。
+2. 點 **New Project → Deploy from GitHub repo** → 選擇 `Eshowhish/refer-match`（Railway 會自動偵測專案根目錄的 `Dockerfile` 進行建置）。
+3. 在同一個專案畫布點 **+ Create → Database → Add PostgreSQL**。
+4. 點進 `refer-match` Web 服務 → **Settings → Networking → Generate Domain** 取得公開 HTTPS 網域（例：`https://refer-match-production.up.railway.app`）。
 
-### 方案 B：Railway
-1. 登入 [Railway](https://railway.app/) → New Project → **Deploy from GitHub repo**。
-2. 點 `+ New` → **Database → Add PostgreSQL**。
-3. 在 Web 服務的 **Settings → Networking** 點擊 **Generate Domain** 取得公開 HTTPS 網址。
+> 容器啟動時會自動執行 `scripts/docker-entrypoint.sh`，將 `prisma/schema.prisma` 同步到全新 PostgreSQL，無需手動執行 migration。
 
-> 容器啟動時會自動執行 `docker-entrypoint.sh`，將 `prisma/schema.prisma` 同步到全新 PostgreSQL，無需手動進容器執行 migration。
+*(替代方案：若偏好免費方案，可用 [Neon](https://neon.tech/) 建立免費 PostgreSQL，再將 GitHub Repo 匯入 [Vercel](https://vercel.com/) 並設定下方相同環境變數，首次部署前在本地執行一次 `DATABASE_URL="<Neon連線字串>" npx prisma db push` 即可。)*
 
 ---
 
@@ -44,29 +37,26 @@ git push -u origin master
    ```text
    https://<你的正式網域>/api/auth/callback/line
    ```
-   （例：`https://refermatch.zeabur.app/api/auth/callback/line`）
 5. 切回 **Basic settings** 分頁，複製：
-   - **Channel ID** → 對應環境變數 `AUTH_LINE_ID`
-   - **Channel secret** → 對應環境變數 `AUTH_LINE_SECRET`
+   - **Channel ID** → 對應 `AUTH_LINE_ID`
+   - **Channel secret** → 對應 `AUTH_LINE_SECRET`
 6. **重要（找親友內測前）**：在 Channel 頁面右上角將狀態從 `Developing` 切換為 **`Published`**，否則只有你自己能登入，親友點連結會被 LINE 擋下。
 
 ---
 
 ## Step 4：設定雲端環境變數
 
-在 Zeabur / Railway 的 Web 服務 **Variables** 分頁填入以下環境變數：
+在 Railway Web 服務的 **Variables → Raw Editor** 貼上以下內容並儲存（Railway 會自動觸發 Redeploy）：
 
-| 變數名稱 | 範例值 / 說明 |
-| :--- | :--- |
-| `DATABASE_URL` | 直接引用同專案的 PostgreSQL 連線字串（Zeabur 可用 `${POSTGRES_CONNECTION_STRING}`） |
-| `NEXT_PUBLIC_APP_URL` | `https://<你的正式網域>`（末尾不要加 `/`） |
-| `AUTH_SECRET` | 用 `openssl rand -base64 32` 產生的隨機 32 bytes 金鑰 |
-| `AUTH_LINE_ID` | LINE Login Channel ID |
-| `AUTH_LINE_SECRET` | LINE Login Channel Secret |
-| `ENABLE_DEV_AUTH` | `false`（正式環境強制關閉 Dev Mock 測試切換） |
-| `DAILY_UNLOCK_LIMIT` | `5`（每位用戶每日解鎖上限，可依內測需求調整） |
-
-設定完環境變數後重新部署（Redeploy）一次。
+```env
+DATABASE_URL=${{Postgres.DATABASE_URL}}
+NEXT_PUBLIC_APP_URL=https://<你的正式網域>
+AUTH_SECRET=<用 openssl rand -base64 32 產生的隨機金鑰>
+AUTH_LINE_ID=<LINE Channel ID>
+AUTH_LINE_SECRET=<LINE Channel Secret>
+ENABLE_DEV_AUTH=false
+DAILY_UNLOCK_LIMIT=5
+```
 
 ---
 
