@@ -2,10 +2,12 @@ import { describe, it, expect, afterAll } from "vitest";
 import { ClaimStatus, EndorsementTier, PrismaClient } from "@prisma/client";
 import { DomainError, ProviderService } from "@/server/services/provider.service";
 import { RequestCardService } from "@/server/services/request-card.service";
+import { GraphSearchService } from "@/server/services/graph-search.service";
 
 const prisma = new PrismaClient();
 const providerService = new ProviderService(prisma);
 const requestService = new RequestCardService(prisma);
+const searchService = new GraphSearchService(prisma);
 
 const createdProviderIds: string[] = [];
 const createdUserIds: string[] = [];
@@ -128,5 +130,46 @@ describe("Sprint A Polish: Deduplication, Unclaim & Request Recommendations", ()
     expect(cards[0]?.recommendations).toHaveLength(1);
     expect(cards[0]?.recommendations[0]?.providerName).toBe("阿德機車行");
     expect(cards[0]?.recommendations[0]?.recommenderName).toBe("幫忙小安");
+  });
+
+  it("supports custom categories on providers, search, and request cards", async () => {
+    const created = await providerService.createProxyProvider("user_hua", {
+      name: "毛小孩工作室",
+      phone: "0984-111-222",
+      lineContact: "",
+      categories: ["寵物美容", "水電維修"], // custom + preset label normalized to ID
+      serviceAreas: ["新竹縣竹北市"],
+      tier: EndorsementTier.PERSONALLY_HIRED,
+      comment: "剪毛超有耐心，狗狗完全不怕",
+    });
+    createdProviderIds.push(created.provider.id);
+
+    expect(created.provider.categories).toContain("寵物美容");
+    expect(created.provider.categories).toContain("plumbing_electrical");
+
+    // Search by exact custom category
+    const byCat = await searchService.searchTrustedNetwork({
+      seekerUserId: "user_ming",
+      category: "寵物美容",
+    });
+    expect(byCat.some((r) => r.providerId === created.provider.id)).toBe(true);
+
+    // Search by partial keyword matching custom category
+    const byKeyword = await searchService.searchTrustedNetwork({
+      seekerUserId: "user_ming",
+      keyword: "寵物",
+    });
+    expect(byKeyword.some((r) => r.providerId === created.provider.id)).toBe(
+      true
+    );
+
+    // Request card with custom category
+    const req = await requestService.createRequestCard("user_ming", {
+      category: "鋼琴調音",
+      serviceArea: "新竹縣竹北市",
+      description: "家裡直立式鋼琴需要年度調音保養。",
+    });
+    expect(req.category).toBe("鋼琴調音");
+    await prisma.referralRequest.delete({ where: { id: req.id } });
   });
 });

@@ -41,11 +41,21 @@ export function RequestsClient({
   prefillCategory?: string;
   prefillArea?: string;
 }) {
+  const isPrefillPreset = prefillCategory
+    ? SERVICE_CATEGORIES.some((c) => c.id === prefillCategory)
+    : true;
   const [showForm, setShowForm] = useState(
     initialRequests.length === 0 || Boolean(prefillCategory || prefillArea)
   );
   const [category, setCategory] = useState<string>(
-    prefillCategory ?? SERVICE_CATEGORIES[0].id
+    prefillCategory
+      ? isPrefillPreset
+        ? prefillCategory
+        : "__custom__"
+      : SERVICE_CATEGORIES[0].id
+  );
+  const [customCategory, setCustomCategory] = useState<string>(
+    prefillCategory && !isPrefillPreset ? prefillCategory : ""
   );
   const [serviceArea, setServiceArea] = useState<string>(
     prefillArea ?? "新竹縣竹北市"
@@ -59,8 +69,10 @@ export function RequestsClient({
     e.preventDefault();
     setError(null);
     startTransition(async () => {
+      const effectiveCategory =
+        category === "__custom__" ? customCategory : category;
       const res = await createRequestCardAction({
-        category,
+        category: effectiveCategory,
         serviceArea,
         description,
       });
@@ -151,6 +163,7 @@ export function RequestsClient({
                     {c.label}
                   </option>
                 ))}
+                <option value="__custom__">＋ 自訂其他服務...</option>
               </select>
             </div>
 
@@ -178,6 +191,22 @@ export function RequestsClient({
               </select>
             </div>
           </div>
+
+          {category === "__custom__" && (
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-slate-700">
+                自訂服務分類名稱
+              </label>
+              <input
+                type="text"
+                required
+                value={customCategory}
+                onChange={(e) => setCustomCategory(e.target.value)}
+                placeholder="例：寵物美容、鋼琴調音、除蟲滅鼠"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-600"
+              />
+            </div>
+          )}
 
           <div className="space-y-1">
             <label className="block text-xs font-semibold text-slate-700">

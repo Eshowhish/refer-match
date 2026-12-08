@@ -1,11 +1,16 @@
 import { z } from "zod";
 import { EndorsementTier } from "@prisma/client";
-import { isValidCategory, isValidServiceArea } from "@/lib/taxonomy";
+import {
+  isValidCategory,
+  isValidServiceArea,
+  normalizeCategoryValue,
+} from "@/lib/taxonomy";
 
 export const createRequestCardSchema = z.object({
   category: z
     .string()
-    .refine(isValidCategory, "請選擇有效的服務分類"),
+    .transform(normalizeCategoryValue)
+    .refine(isValidCategory, "請選擇分類或輸入 2–20 字的自訂服務分類"),
   serviceArea: z
     .string()
     .refine(isValidServiceArea, "請選擇有效的服務地區"),

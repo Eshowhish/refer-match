@@ -90,8 +90,26 @@ export function getCategoryLabel(categoryId: string): string {
   return SERVICE_CATEGORIES.find((c) => c.id === categoryId)?.label ?? categoryId;
 }
 
-export function isValidCategory(categoryId: string): boolean {
-  return SERVICE_CATEGORIES.some((c) => c.id === categoryId);
+/**
+ * Normalizes a category input: if the user typed the exact label of a preset
+ * category (e.g., "水電維修"), map it back to its canonical preset ID so
+ * filtering stays consistent. Otherwise keep the trimmed custom label.
+ */
+export function normalizeCategoryValue(raw: string): string {
+  const trimmed = raw.trim();
+  const byId = SERVICE_CATEGORIES.find((c) => c.id === trimmed);
+  if (byId) return byId.id;
+  const byLabel = SERVICE_CATEGORIES.find((c) => c.label === trimmed);
+  if (byLabel) return byLabel.id;
+  return trimmed;
+}
+
+export function isValidCategory(categoryValue: string): boolean {
+  const trimmed = categoryValue.trim();
+  if (SERVICE_CATEGORIES.some((c) => c.id === trimmed)) {
+    return true;
+  }
+  return trimmed.length >= 2 && trimmed.length <= 20;
 }
 
 export function isValidServiceArea(area: string): boolean {

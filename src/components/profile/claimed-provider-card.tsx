@@ -5,13 +5,13 @@ import { Pencil, Unlink } from "lucide-react";
 import type { ClaimedProviderProfileDTO } from "@/server/dto/provider.dto";
 import {
   SERVICE_AREA_GROUPS,
-  SERVICE_CATEGORIES,
   getCategoryLabel,
 } from "@/lib/taxonomy";
 import {
   unclaimProviderAction,
   updateClaimedProviderAction,
 } from "@/app/(main)/pocket/actions";
+import { CategorySelector } from "@/components/ui/category-selector";
 import { cn } from "@/lib/utils";
 
 export function ClaimedProviderCard({
@@ -38,12 +38,6 @@ export function ClaimedProviderCard({
   const currentCityGroup =
     SERVICE_AREA_GROUPS.find((g) => g.city === selectedCity) ??
     SERVICE_AREA_GROUPS[0];
-
-  function toggleCategory(id: string) {
-    setCategories((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  }
 
   function toggleArea(area: string) {
     setServiceAreas((prev) =>
@@ -152,30 +146,15 @@ export function ClaimedProviderCard({
             />
           </div>
 
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <div className="text-[11px] font-semibold text-slate-600">
-              服務分類
+              服務分類（可自訂）
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {SERVICE_CATEGORIES.map((cat) => {
-                const active = categories.includes(cat.id);
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => toggleCategory(cat.id)}
-                    className={cn(
-                      "rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
-                      active
-                        ? "border-teal-700 bg-teal-700 text-white"
-                        : "border-slate-200 bg-slate-50 text-slate-700"
-                    )}
-                  >
-                    {cat.label}
-                  </button>
-                );
-              })}
-            </div>
+            <CategorySelector
+              value={categories}
+              onChange={setCategories}
+              compact
+            />
           </div>
 
           <div className="space-y-1.5">

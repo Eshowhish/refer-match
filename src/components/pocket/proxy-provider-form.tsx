@@ -2,8 +2,9 @@
 
 import { useState, useTransition } from "react";
 import { EndorsementTier } from "@prisma/client";
-import { SERVICE_AREA_GROUPS, SERVICE_CATEGORIES } from "@/lib/taxonomy";
+import { SERVICE_AREA_GROUPS } from "@/lib/taxonomy";
 import { createProxyProviderAction } from "@/app/(main)/pocket/actions";
+import { CategorySelector } from "@/components/ui/category-selector";
 import { cn } from "@/lib/utils";
 
 export function ProxyProviderForm({
@@ -30,12 +31,6 @@ export function ProxyProviderForm({
   const currentCityGroup =
     SERVICE_AREA_GROUPS.find((g) => g.city === selectedCity) ??
     SERVICE_AREA_GROUPS[0];
-
-  function toggleCategory(id: string) {
-    setCategories((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  }
 
   function toggleArea(area: string) {
     setServiceAreas((prev) =>
@@ -89,28 +84,9 @@ export function ProxyProviderForm({
       {/* Categories */}
       <div className="space-y-1.5">
         <label className="block text-xs font-semibold text-slate-700">
-          服務分類（可複選）*
+          服務分類（可複選或自訂）*
         </label>
-        <div className="flex flex-wrap gap-1.5">
-          {SERVICE_CATEGORIES.map((cat) => {
-            const active = categories.includes(cat.id);
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => toggleCategory(cat.id)}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-xs font-medium transition",
-                  active
-                    ? "border-teal-700 bg-teal-700 text-white"
-                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-teal-400"
-                )}
-              >
-                {cat.label}
-              </button>
-            );
-          })}
-        </div>
+        <CategorySelector value={categories} onChange={setCategories} />
       </div>
 
       {/* Service Areas */}

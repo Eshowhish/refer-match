@@ -48,7 +48,7 @@ export class GraphSearchService {
       : Prisma.empty;
 
     const keywordFilter = keyword
-      ? Prisma.sql`AND p."name" ILIKE ${`%${keyword}%`}`
+      ? Prisma.sql`AND (p."name" ILIKE ${`%${keyword}%`} OR EXISTS (SELECT 1 FROM unnest(p."categories") AS cat WHERE cat ILIKE ${`%${keyword}%`}))`
       : Prisma.empty;
 
     const rows = await this.db.$queryRaw<RawSearchRow[]>(Prisma.sql`

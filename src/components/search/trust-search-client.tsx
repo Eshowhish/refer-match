@@ -82,7 +82,7 @@ export function TrustSearchClient({
               type="search"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              placeholder="搜尋師傅名稱（例：陳師傅）"
+              placeholder="搜尋師傅名稱或自訂分類（例：陳師傅、寵物美容）"
               className="w-full rounded-xl border border-slate-200 py-2 pr-3 pl-9 text-sm outline-none focus:border-teal-600"
             />
           </div>
@@ -177,6 +177,31 @@ export function TrustSearchClient({
               </button>
             );
           })}
+          {Array.from(
+            new Set([
+              ...results.flatMap((r) => r.categories),
+              ...(initialCategory ? [initialCategory] : []),
+            ])
+          )
+            .filter((c) => !SERVICE_CATEGORIES.some((p) => p.id === c))
+            .map((customCat) => {
+              const active = initialCategory === customCat;
+              return (
+                <button
+                  key={customCat}
+                  type="button"
+                  onClick={() => updateFilters({ category: customCat })}
+                  className={cn(
+                    "shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition",
+                    active
+                      ? "border-teal-700 bg-teal-700 text-white"
+                      : "border-teal-200 bg-teal-50/60 text-teal-800 hover:border-teal-400"
+                  )}
+                >
+                  #{customCat}
+                </button>
+              );
+            })}
         </div>
       </section>
 

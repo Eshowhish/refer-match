@@ -17,12 +17,14 @@ afterAll(async () => {
 
 describe("M1 Foundation", () => {
   describe("Taxonomy configuration", () => {
-    it("contains all 8 V1 local home service categories", () => {
+    it("contains all 8 preset categories and accepts 2-20 char custom categories", () => {
       expect(SERVICE_CATEGORIES).toHaveLength(8);
       expect(isValidCategory("plumbing_electrical")).toBe(true);
       expect(isValidCategory("moving_hauling")).toBe(true);
       expect(getCategoryLabel("plumbing_electrical")).toBe("水電維修");
-      expect(isValidCategory("unknown_cat")).toBe(false);
+      expect(isValidCategory("寵物美容")).toBe(true);
+      expect(getCategoryLabel("寵物美容")).toBe("寵物美容");
+      expect(isValidCategory("a")).toBe(false);
     });
 
     it("uses city + district granularity for service areas", () => {

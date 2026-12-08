@@ -1,6 +1,20 @@
 import { z } from "zod";
 import { EndorsementTier } from "@prisma/client";
-import { isValidCategory, isValidServiceArea } from "@/lib/taxonomy";
+import {
+  isValidCategory,
+  isValidServiceArea,
+  normalizeCategoryValue,
+} from "@/lib/taxonomy";
+
+const categoriesFieldSchema = z
+  .array(z.string().transform(normalizeCategoryValue))
+  .min(1, "請至少選擇或輸入 1 個服務分類")
+  .max(6, "最多選擇 6 個服務分類")
+  .transform((arr) => Array.from(new Set(arr)))
+  .refine(
+    (arr) => arr.every(isValidCategory),
+    "自訂分類名稱需為 2–20 字"
+  );
 
 export const createProxyProviderSchema = z
   .object({
@@ -16,10 +30,7 @@ export const createProxyProviderSchema = z
       .max(60, "LINE ID 過長")
       .optional()
       .default(""),
-    categories: z
-      .array(z.string())
-      .min(1, "請至少選擇 1 個服務分類")
-      .refine((arr) => arr.every(isValidCategory), "包含無效的服務分類"),
+    categories: categoriesFieldSchema,
     serviceAreas: z
       .array(z.string())
       .min(1, "請至少選擇 1 個服務地區")
@@ -52,10 +63,7 @@ export const updateClaimedProviderSchema = z
     name: z.string().trim().min(2, "名稱至少 2 字").max(50),
     phone: z.string().trim().max(30).optional().default(""),
     lineContact: z.string().trim().max(60).optional().default(""),
-    categories: z
-      .array(z.string())
-      .min(1, "請至少選擇 1 個服務分類")
-      .refine((arr) => arr.every(isValidCategory), "包含無效的服務分類"),
+    categories: categoriesFieldSchema,
     serviceAreas: z
       .array(z.string())
       .min(1, "請至少選擇 1 個服務地區")
