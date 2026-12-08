@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { ClaimStatus, PrismaClient } from "@prisma/client";
+import { ClaimStatus, Prisma, PrismaClient } from "@prisma/client";
 import { prisma as defaultPrisma } from "@/server/db";
 import type {
   ClaimPreviewDTO,
@@ -77,35 +77,120 @@ export class ProviderService {
   async createProxyProvider(
     userId: string,
     rawInput: CreateProxyProviderInput
-  ): Promise<PocketListItemDTO> {
+  ): Promise<PocketListItemDTO & { mergedExisting: boolean }> {
     const input = createProxyProviderSchema.parse(rawInput);
+    const normalizedPhone = input.phone
+      ? input.phone.replace(/[^0-9+]/g, "")
+      : "";
+    const normalizedLine = input.lineContact
+      ? input.lineContact.trim().toLowerCase()
+      : "";
 
     const result = await this.db.$transaction(async (tx) => {
-      const provider = await tx.providerProfile.create({
-        data: {
-          name: input.name,
-          phone: input.phone || null,
-          lineContact: input.lineContact || null,
-          categories: input.categories,
-          serviceAreas: input.serviceAreas,
-          claimStatus: ClaimStatus.UNCLAIMED,
-          createdByUserId: userId,
-        },
-        select: {
-          id: true,
-          name: true,
-          phone: true,
-          lineContact: true,
-          categories: true,
-          serviceAreas: true,
-          claimStatus: true,
-          status: true,
-          createdByUserId: true,
-        },
-      });
+      // Deduplicate by normalized phone or case-insensitive LINE ID so endorsements stack
+      const conditions: Prisma.Sql[] = [];
+      if (normalizedPhone.length >= 6) {
+        conditions.push(
+          Prisma.sql`regexp_replace(COALESCE("phone", ''), '[^0-9+]', '', 'g') = ${normalizedPhone}`
+        );
+      }
+      if (normalizedLine.length >= 2) {
+        conditions.push(
+          Prisma.sql`LOWER(COALESCE("lineContact", '')) = ${normalizedLine}`
+        );
+      }
 
-      const endorsement = await tx.endorsement.create({
-        data: {
+      let existingProviderId: string | null = null;
+      if (conditions.length > 0) {
+        const matched = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+          SELECT "id"
+          FROM "ProviderProfile"
+          WHERE ${Prisma.join(conditions, " OR ")}
+          ORDER BY "createdAt" ASC
+          LIMIT 1
+        `);
+        existingProviderId = matched[0]?.id ?? null;
+      }
+
+      let provider;
+      let mergedExisting = false;
+
+      if (existingProviderId) {
+        mergedExisting = true;
+        const current = await tx.providerProfile.findUniqueOrThrow({
+          where: { id: existingProviderId },
+          select: {
+            categories: true,
+            serviceAreas: true,
+            phone: true,
+            lineContact: true,
+          },
+        });
+
+        const mergedCategories = Array.from(
+          new Set([...current.categories, ...input.categories])
+        );
+        const mergedAreas = Array.from(
+          new Set([...current.serviceAreas, ...input.serviceAreas])
+        );
+
+        provider = await tx.providerProfile.update({
+          where: { id: existingProviderId },
+          data: {
+            categories: mergedCategories,
+            serviceAreas: mergedAreas,
+            phone: current.phone || input.phone || null,
+            lineContact: current.lineContact || input.lineContact || null,
+          },
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+            lineContact: true,
+            categories: true,
+            serviceAreas: true,
+            claimStatus: true,
+            status: true,
+            createdByUserId: true,
+          },
+        });
+      } else {
+        provider = await tx.providerProfile.create({
+          data: {
+            name: input.name,
+            phone: input.phone || null,
+            lineContact: input.lineContact || null,
+            categories: input.categories,
+            serviceAreas: input.serviceAreas,
+            claimStatus: ClaimStatus.UNCLAIMED,
+            createdByUserId: userId,
+          },
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+            lineContact: true,
+            categories: true,
+            serviceAreas: true,
+            claimStatus: true,
+            status: true,
+            createdByUserId: true,
+          },
+        });
+      }
+
+      const endorsement = await tx.endorsement.upsert({
+        where: {
+          referrerUserId_providerId: {
+            referrerUserId: userId,
+            providerId: provider.id,
+          },
+        },
+        update: {
+          tier: input.tier,
+          comment: input.comment,
+        },
+        create: {
           referrerUserId: userId,
           providerId: provider.id,
           tier: input.tier,
@@ -119,7 +204,7 @@ export class ProviderService {
         },
       });
 
-      return { provider, endorsement };
+      return { provider, endorsement, mergedExisting };
     });
 
     return {
@@ -127,6 +212,7 @@ export class ProviderService {
       tier: result.endorsement.tier,
       comment: result.endorsement.comment,
       endorsedAt: result.endorsement.createdAt.toISOString(),
+      mergedExisting: result.mergedExisting,
       provider: {
         id: result.provider.id,
         name: result.provider.name,
@@ -136,7 +222,7 @@ export class ProviderService {
         serviceAreas: result.provider.serviceAreas,
         claimStatus: result.provider.claimStatus,
         status: result.provider.status,
-        isCreatedByMe: true,
+        isCreatedByMe: result.provider.createdByUserId === userId,
       },
     };
   }
@@ -404,6 +490,24 @@ export class ProviderService {
         serviceAreas: true,
         claimStatus: true,
         status: true,
+      },
+    });
+  }
+  async unclaimProvider(userId: string, providerId: string): Promise<void> {
+    const existing = await this.db.providerProfile.findUnique({
+      where: { id: providerId },
+      select: { id: true, claimedByUserId: true },
+    });
+
+    if (!existing || existing.claimedByUserId !== userId) {
+      throw new DomainError("FORBIDDEN", "你沒有權限解除此師傅名片認領");
+    }
+
+    await this.db.providerProfile.update({
+      where: { id: providerId },
+      data: {
+        claimStatus: ClaimStatus.UNCLAIMED,
+        claimedByUserId: null,
       },
     });
   }

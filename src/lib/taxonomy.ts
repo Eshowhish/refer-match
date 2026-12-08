@@ -10,6 +10,9 @@ export const SERVICE_CATEGORIES: readonly ServiceCategory[] = [
   { id: "home_cleaning", label: "居家清潔", description: "定期打掃、空屋細清、裝潢後清潔" },
   { id: "renovation_carpentry", label: "裝修木工", description: "油漆、木作、系統櫃修繕、泥作" },
   { id: "tutor_nanny", label: "家教/保母", description: "課業伴讀、才藝教學、到府托育" },
+  { id: "moving_hauling", label: "搬家清運", description: "自助搬家、大型家具清運、廢棄物處理" },
+  { id: "locksmith", label: "開鎖配鎖", description: "緊急開鎖、電子鎖安裝、換鎖芯" },
+  { id: "auto_moto_repair", label: "汽機車修護", description: "定期保養、道路救援、鈑金烤漆" },
 ] as const;
 
 export type ServiceCategoryId = (typeof SERVICE_CATEGORIES)[number]["id"];

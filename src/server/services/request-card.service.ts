@@ -81,27 +81,67 @@ export class RequestCardService {
     return {
       ...created,
       createdAt: created.createdAt.toISOString(),
+      recommendations: [],
     };
   }
 
   async listMyRequestCards(seekerUserId: string): Promise<RequestCardDTO[]> {
-    const rows = await this.db.referralRequest.findMany({
-      where: { seekerUserId },
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        category: true,
-        serviceArea: true,
-        description: true,
-        shareToken: true,
-        status: true,
-        createdAt: true,
-      },
-    });
+    const [rows, recNotifications] = await Promise.all([
+      this.db.referralRequest.findMany({
+        where: { seekerUserId },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          category: true,
+          serviceArea: true,
+          description: true,
+          shareToken: true,
+          status: true,
+          createdAt: true,
+        },
+      }),
+      this.db.notification.findMany({
+        where: {
+          userId: seekerUserId,
+          type: NotificationType.REQUEST_RECOMMENDED,
+        },
+        orderBy: { createdAt: "desc" },
+        select: { payload: true, createdAt: true },
+      }),
+    ]);
+
+    const recsByRequest = new Map<
+      string,
+      RequestCardDTO["recommendations"]
+    >();
+
+    for (const notif of recNotifications) {
+      const payload = (notif.payload ?? {}) as Record<string, unknown>;
+      const reqId = typeof payload.requestId === "string" ? payload.requestId : null;
+      const providerId =
+        typeof payload.providerId === "string" ? payload.providerId : null;
+      const providerName =
+        typeof payload.providerName === "string" ? payload.providerName : null;
+      const recommenderName =
+        typeof payload.recommenderName === "string"
+          ? payload.recommenderName
+          : "熟人好友";
+
+      if (!reqId || !providerId || !providerName) continue;
+      const list = recsByRequest.get(reqId) ?? [];
+      list.push({
+        providerId,
+        providerName,
+        recommenderName,
+        recommendedAt: notif.createdAt.toISOString(),
+      });
+      recsByRequest.set(reqId, list);
+    }
 
     return rows.map((row) => ({
       ...row,
       createdAt: row.createdAt.toISOString(),
+      recommendations: recsByRequest.get(row.id) ?? [],
     }));
   }
 

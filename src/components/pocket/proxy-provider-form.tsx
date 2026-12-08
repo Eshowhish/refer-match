@@ -10,7 +10,7 @@ export function ProxyProviderForm({
   onSuccess,
   onCancel,
 }: {
-  onSuccess: () => void;
+  onSuccess: (mergedExisting: boolean) => void;
   onCancel: () => void;
 }) {
   const [isPending, startTransition] = useTransition();
@@ -66,7 +66,7 @@ export function ProxyProviderForm({
         return;
       }
 
-      onSuccess();
+      onSuccess(res.data.mergedExisting);
     });
   }
 

@@ -115,9 +115,13 @@ export function PocketListClient({
 
       {showCreateForm && (
         <ProxyProviderForm
-          onSuccess={() => {
+          onSuccess={(mergedExisting) => {
             setShowCreateForm(false);
-            setFeedbackMsg("已成功新增師傅至口袋名單！");
+            setFeedbackMsg(
+              mergedExisting
+                ? "系統偵測到此師傅已有熟人建立，已自動合併並疊加你的口碑背書！"
+                : "已成功新增師傅至口袋名單！"
+            );
           }}
           onCancel={() => setShowCreateForm(false)}
         />

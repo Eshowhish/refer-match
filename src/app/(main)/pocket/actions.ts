@@ -26,7 +26,7 @@ function formatActionError(err: unknown): string {
 
 export async function createProxyProviderAction(
   input: CreateProxyProviderInput
-): Promise<ActionResult<{ providerId: string }>> {
+): Promise<ActionResult<{ providerId: string; mergedExisting: boolean }>> {
   const session = await auth();
   if (!session?.user?.id) {
     return { ok: false, error: "請先登入" };
@@ -39,7 +39,13 @@ export async function createProxyProviderAction(
     );
     revalidatePath("/pocket");
     revalidatePath("/");
-    return { ok: true, data: { providerId: item.provider.id } };
+    return {
+      ok: true,
+      data: {
+        providerId: item.provider.id,
+        mergedExisting: item.mergedExisting,
+      },
+    };
   } catch (err) {
     return { ok: false, error: formatActionError(err) };
   }
@@ -114,6 +120,25 @@ export async function updateClaimedProviderAction(
     await providerService.updateClaimedProvider(session.user.id, input);
     revalidatePath("/profile");
     revalidatePath("/pocket");
+    return { ok: true, data: null };
+  } catch (err) {
+    return { ok: false, error: formatActionError(err) };
+  }
+}
+
+export async function unclaimProviderAction(
+  providerId: string
+): Promise<ActionResult<null>> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "請先登入" };
+  }
+
+  try {
+    await providerService.unclaimProvider(session.user.id, providerId);
+    revalidatePath("/profile");
+    revalidatePath("/pocket");
+    revalidatePath("/");
     return { ok: true, data: null };
   } catch (err) {
     return { ok: false, error: formatActionError(err) };

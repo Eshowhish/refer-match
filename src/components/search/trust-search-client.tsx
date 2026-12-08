@@ -192,7 +192,13 @@ export function TrustSearchClient({
           </p>
           <div className="flex flex-col gap-2 pt-1 sm:flex-row sm:justify-center">
             <Link
-              href="/requests"
+              href={(() => {
+                const p = new URLSearchParams();
+                if (initialCategory) p.set("category", initialCategory);
+                if (initialArea) p.set("area", initialArea);
+                const qs = p.toString();
+                return qs ? `/requests?${qs}` : "/requests";
+              })()}
               className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
             >
               <Share2 className="h-3.5 w-3.5" />

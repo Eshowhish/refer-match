@@ -1,5 +1,12 @@
 import type { ReferralRequestStatus } from "@prisma/client";
 
+export interface RequestRecommendationSummaryDTO {
+  providerId: string;
+  providerName: string;
+  recommenderName: string;
+  recommendedAt: string;
+}
+
 export interface RequestCardDTO {
   id: string;
   category: string;
@@ -8,6 +15,7 @@ export interface RequestCardDTO {
   shareToken: string;
   status: ReferralRequestStatus;
   createdAt: string;
+  recommendations: RequestRecommendationSummaryDTO[];
 }
 
 export interface PublicRequestCardDTO {

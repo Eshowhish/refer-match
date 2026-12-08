@@ -34,12 +34,22 @@ const STATUS_BADGE: Record<
 
 export function RequestsClient({
   initialRequests,
+  prefillCategory,
+  prefillArea,
 }: {
   initialRequests: RequestCardDTO[];
+  prefillCategory?: string;
+  prefillArea?: string;
 }) {
-  const [showForm, setShowForm] = useState(initialRequests.length === 0);
-  const [category, setCategory] = useState<string>(SERVICE_CATEGORIES[0].id);
-  const [serviceArea, setServiceArea] = useState<string>("新竹縣竹北市");
+  const [showForm, setShowForm] = useState(
+    initialRequests.length === 0 || Boolean(prefillCategory || prefillArea)
+  );
+  const [category, setCategory] = useState<string>(
+    prefillCategory ?? SERVICE_CATEGORIES[0].id
+  );
+  const [serviceArea, setServiceArea] = useState<string>(
+    prefillArea ?? "新竹縣竹北市"
+  );
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
@@ -227,6 +237,35 @@ export function RequestsClient({
                 <p className="text-sm leading-relaxed text-slate-800">
                   {item.description}
                 </p>
+
+                {item.recommendations.length > 0 && (
+                  <div className="space-y-1.5 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+                    <div className="text-[11px] font-bold text-emerald-900">
+                      已收到的熟人推薦（{item.recommendations.length}）
+                    </div>
+                    {item.recommendations.map((rec, idx) => (
+                      <div
+                        key={`${rec.providerId}-${idx}`}
+                        className="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-bold text-slate-900">
+                            {rec.providerName}
+                          </span>
+                          <span className="ml-1.5 text-[11px] text-slate-500">
+                            由 {rec.recommenderName} 推薦
+                          </span>
+                        </div>
+                        <Link
+                          href={`/?q=${encodeURIComponent(rec.providerName)}`}
+                          className="shrink-0 font-semibold text-teal-700 hover:underline"
+                        >
+                          查看並解鎖 →
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {item.status !== "CLOSED" && (
                   <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">

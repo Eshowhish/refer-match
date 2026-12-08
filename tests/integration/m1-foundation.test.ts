@@ -17,9 +17,10 @@ afterAll(async () => {
 
 describe("M1 Foundation", () => {
   describe("Taxonomy configuration", () => {
-    it("contains all 5 V1 local home service categories", () => {
-      expect(SERVICE_CATEGORIES).toHaveLength(5);
+    it("contains all 8 V1 local home service categories", () => {
+      expect(SERVICE_CATEGORIES).toHaveLength(8);
       expect(isValidCategory("plumbing_electrical")).toBe(true);
+      expect(isValidCategory("moving_hauling")).toBe(true);
       expect(getCategoryLabel("plumbing_electrical")).toBe("水電維修");
       expect(isValidCategory("unknown_cat")).toBe(false);
     });
