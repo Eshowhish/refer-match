@@ -24,7 +24,7 @@ interface RawSearchRow {
   connectorIds: string[];
   connectorNames: string[];
   networkEndorsementCount: number;
-  isUnlockedByMe: boolean;
+  unlockedPassCode: string | null;
 }
 
 export class GraphSearchService {
@@ -120,12 +120,15 @@ export class GraphSearchService {
         re."connectorIds",
         re."connectorNames",
         re."networkEndorsementCount",
-        EXISTS (
-          SELECT 1 FROM "ReferralLead" rl
+        (
+          SELECT rl."passCode"
+          FROM "ReferralLead" rl
           WHERE rl."seekerUserId" = ${seekerUserId}
             AND rl."providerId" = p."id"
             AND rl."status" <> 'CANCELLED'
-        ) AS "isUnlockedByMe"
+          ORDER BY rl."createdAt" DESC
+          LIMIT 1
+        ) AS "unlockedPassCode"
       FROM ranked_edges re
       INNER JOIN "ProviderProfile" p ON p."id" = re."providerId"
       WHERE re.rn = 1
@@ -156,7 +159,8 @@ export class GraphSearchService {
       connectorIds: row.connectorIds,
       connectorNames: row.connectorNames,
       networkEndorsementCount: row.networkEndorsementCount,
-      isUnlockedByMe: Boolean(row.isUnlockedByMe),
+      isUnlockedByMe: Boolean(row.unlockedPassCode),
+      unlockedPassCode: row.unlockedPassCode ?? null,
     }));
   }
 }

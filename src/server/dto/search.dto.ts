@@ -19,6 +19,7 @@ export interface ProviderSearchResultDTO {
   connectorNames: string[];
   networkEndorsementCount: number;
   isUnlockedByMe: boolean;
+  unlockedPassCode: string | null;
 }
 
 export interface FriendSummaryDTO {

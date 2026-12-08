@@ -1,8 +1,10 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth, signOut } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { providerService } from "@/server/services/provider.service";
 import { friendshipService } from "@/server/services/friendship.service";
+import { unlockPassService } from "@/server/services/unlock-pass.service";
 import { getCategoryLabel } from "@/lib/taxonomy";
 import { FriendInviteCard } from "@/components/profile/friend-invite-card";
 
@@ -12,7 +14,7 @@ export default async function ProfilePage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=/profile");
 
-  const [user, claimedProvider, friends] = await Promise.all([
+  const [user, claimedProvider, friends, unlockedPasses] = await Promise.all([
     prisma.user.findUnique({
       where: { id: session.user.id },
       select: {
@@ -24,6 +26,7 @@ export default async function ProfilePage() {
     }),
     providerService.getClaimedProvider(session.user.id),
     friendshipService.listFriends(session.user.id),
+    unlockPassService.listMyUnlockedPasses(session.user.id),
   ]);
 
   return (
@@ -45,6 +48,37 @@ export default async function ProfilePage() {
       </div>
 
       <FriendInviteCard userId={session.user.id} friends={friends} />
+
+      {unlockedPasses.length > 0 && (
+        <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="text-sm font-bold text-slate-900">
+            我解鎖的熟人引薦憑證（{unlockedPasses.length}）
+          </h2>
+          <ul className="divide-y divide-slate-100">
+            {unlockedPasses.map((pass) => (
+              <li
+                key={pass.leadId}
+                className="flex items-center justify-between gap-2 py-2.5 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="truncate font-semibold text-slate-900">
+                    {pass.providerName}
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    憑證 {pass.passCode} · 引薦：{pass.connectorNames.join(" → ")}
+                  </div>
+                </div>
+                <Link
+                  href={`/pass/${pass.passCode}`}
+                  className="shrink-0 rounded-lg bg-teal-50 px-2.5 py-1 font-semibold text-teal-800 hover:bg-teal-100"
+                >
+                  查看 →
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {claimedProvider && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5">

@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { Bell } from "lucide-react";
 import { auth } from "@/server/auth";
 import { prisma } from "@/server/db";
+import { notificationService } from "@/server/services/notification.service";
 import { MobileBottomNav } from "@/components/mobile-bottom-nav";
 
 export default async function MainLayout({
@@ -9,12 +11,15 @@ export default async function MainLayout({
   children: React.ReactNode;
 }>) {
   const session = await auth();
-  const currentUser = session?.user?.id
-    ? await prisma.user.findUnique({
-        where: { id: session.user.id },
-        select: { displayName: true, pointsBalance: true },
-      })
-    : null;
+  const [currentUser, unreadCount] = session?.user?.id
+    ? await Promise.all([
+        prisma.user.findUnique({
+          where: { id: session.user.id },
+          select: { displayName: true, pointsBalance: true },
+        }),
+        notificationService.getUnreadCount(session.user.id),
+      ])
+    : [null, 0];
 
   return (
     <>
@@ -32,13 +37,29 @@ export default async function MainLayout({
         </Link>
 
         {currentUser ? (
-          <Link
-            href="/profile"
-            className="flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800"
-          >
-            <span>{currentUser.displayName}</span>
-            <span className="text-teal-600">· {currentUser.pointsBalance} 點</span>
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/notifications"
+              aria-label="站內通知"
+              className="relative rounded-full p-2 text-slate-600 hover:bg-slate-100"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
+            </Link>
+            <Link
+              href="/profile"
+              className="flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800"
+            >
+              <span>{currentUser.displayName}</span>
+              <span className="text-teal-600">
+                · {currentUser.pointsBalance} 點
+              </span>
+            </Link>
+          </div>
         ) : (
           <Link
             href="/login"

@@ -1,16 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EndorsementTier } from "@prisma/client";
-import { Search, Lock, ShieldCheck, Share2, UserPlus } from "lucide-react";
+import { Search, Lock, Unlock, ShieldCheck, Share2, UserPlus } from "lucide-react";
 import type { ProviderSearchResultDTO } from "@/server/dto/search.dto";
 import {
   SERVICE_AREA_GROUPS,
   SERVICE_CATEGORIES,
   getCategoryLabel,
 } from "@/lib/taxonomy";
+import { unlockProviderAction } from "@/app/(main)/actions";
 import { cn } from "@/lib/utils";
 
 export function TrustSearchClient({
@@ -26,6 +27,23 @@ export function TrustSearchClient({
 }) {
   const router = useRouter();
   const [keyword, setKeyword] = useState(initialKeyword);
+  const [unlockingId, setUnlockingId] = useState<string | null>(null);
+  const [unlockError, setUnlockError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  function handleUnlock(providerId: string) {
+    setUnlockError(null);
+    setUnlockingId(providerId);
+    startTransition(async () => {
+      const res = await unlockProviderAction(providerId);
+      if (!res.ok) {
+        setUnlockError(res.error);
+        setUnlockingId(null);
+        return;
+      }
+      router.push(`/pass/${res.passCode}`);
+    });
+  }
 
   function updateFilters(next: {
     category?: string;
@@ -139,6 +157,12 @@ export function TrustSearchClient({
       </section>
 
       {/* Results Header */}
+      {unlockError && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+          {unlockError}
+        </div>
+      )}
+
       <div className="flex items-center justify-between px-0.5">
         <h2 className="text-xs font-semibold text-slate-600">
           熟人信任圈搜尋結果（{results.length} 位）
@@ -264,26 +288,46 @@ export function TrustSearchClient({
                   「{item.comment}」
                 </p>
 
-                {/* Locked Contact Footer (M5 Unlock Entry Point) */}
+                {/* Contact Unlock Footer */}
                 <div className="flex items-center justify-between border-t border-slate-100 pt-2.5">
                   <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
-                    <Lock className="h-3.5 w-3.5 text-slate-400" />
-                    {[
-                      item.hasPhone ? "電話" : null,
-                      item.hasLineContact ? "LINE" : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" / ") || "聯絡方式"}
-                    解鎖後可見
+                    {item.isUnlockedByMe ? (
+                      <>
+                        <Unlock className="h-3.5 w-3.5 text-emerald-600" />
+                        已解鎖聯絡方式
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="h-3.5 w-3.5 text-slate-400" />
+                        {[
+                          item.hasPhone ? "電話" : null,
+                          item.hasLineContact ? "LINE" : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" / ") || "聯絡方式"}
+                        解鎖後可見
+                      </>
+                    )}
                   </span>
-                  <button
-                    type="button"
-                    disabled
-                    className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-500"
-                    title="將於 M5 開放解鎖與自動產生熟人引薦憑證"
-                  >
-                    {item.isUnlockedByMe ? "已解鎖" : "解鎖並取得引薦卡（M5）"}
-                  </button>
+                  {item.unlockedPassCode ? (
+                    <Link
+                      href={`/pass/${item.unlockedPassCode}`}
+                      className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      查看引薦憑證 →
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={isPending && unlockingId === item.providerId}
+                      onClick={() => handleUnlock(item.providerId)}
+                      className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+                    >
+                      {isPending && unlockingId === item.providerId
+                        ? "解鎖中..."
+                        : "解鎖並取得引薦卡"}
+                    </button>
+                  )}
                 </div>
               </div>
             </article>
