@@ -2,7 +2,9 @@ import { redirect } from "next/navigation";
 import { auth, signOut } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { providerService } from "@/server/services/provider.service";
+import { friendshipService } from "@/server/services/friendship.service";
 import { getCategoryLabel } from "@/lib/taxonomy";
+import { FriendInviteCard } from "@/components/profile/friend-invite-card";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +12,7 @@ export default async function ProfilePage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=/profile");
 
-  const [user, claimedProvider] = await Promise.all([
+  const [user, claimedProvider, friends] = await Promise.all([
     prisma.user.findUnique({
       where: { id: session.user.id },
       select: {
@@ -21,6 +23,7 @@ export default async function ProfilePage() {
       },
     }),
     providerService.getClaimedProvider(session.user.id),
+    friendshipService.listFriends(session.user.id),
   ]);
 
   return (
@@ -40,6 +43,8 @@ export default async function ProfilePage() {
           </div>
         </div>
       </div>
+
+      <FriendInviteCard userId={session.user.id} friends={friends} />
 
       {claimedProvider && (
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5">

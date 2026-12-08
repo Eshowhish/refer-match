@@ -26,6 +26,7 @@ pnpm-debug.log*
 
 # Local DB data
 /.pgdata
+/.pgdata-test
 
 # OS
 .DS_Store

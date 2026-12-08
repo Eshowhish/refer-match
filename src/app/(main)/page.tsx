@@ -1,11 +1,17 @@
 import Link from "next/link";
 import { auth } from "@/server/auth";
 import { prisma } from "@/server/db";
+import { graphSearchService } from "@/server/services/graph-search.service";
 import { SERVICE_CATEGORIES } from "@/lib/taxonomy";
+import { TrustSearchClient } from "@/components/search/trust-search-client";
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string; area?: string; q?: string }>;
+}) {
   const session = await auth();
 
   if (!session?.user?.id) {
@@ -50,65 +56,54 @@ export default async function HomePage() {
     );
   }
 
-  const [friendCount, endorsementCount, user] = await Promise.all([
-    prisma.friendship.count({ where: { userId: session.user.id } }),
-    prisma.endorsement.count({ where: { referrerUserId: session.user.id } }),
-    prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { displayName: true, region: true, pointsBalance: true },
-    }),
-  ]);
+  const params = await searchParams;
+  const category = params.category ?? "";
+  const area = params.area ?? "";
+  const keyword = params.q ?? "";
+
+  const [friendCount, endorsementCount, user, searchResults] =
+    await Promise.all([
+      prisma.friendship.count({ where: { userId: session.user.id } }),
+      prisma.endorsement.count({ where: { referrerUserId: session.user.id } }),
+      prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { displayName: true, region: true, pointsBalance: true },
+      }),
+      graphSearchService.searchTrustedNetwork({
+        seekerUserId: session.user.id,
+        category: category || undefined,
+        serviceArea: area || undefined,
+        keyword: keyword || undefined,
+      }),
+    ]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-        <div className="text-xs text-slate-500">
-          嗨，{user?.displayName ?? "朋友"}（{user?.region ?? "尚未設定地區"}）
-        </div>
-        <h1 className="mt-1 text-lg font-bold text-slate-900">
-          今天想找哪一類好師傅？
-        </h1>
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-xl bg-slate-50 p-2.5">
-            <div className="text-lg font-bold text-teal-700">{friendCount}</div>
-            <div className="text-[11px] text-slate-500">一度好友</div>
-          </div>
-          <div className="rounded-xl bg-slate-50 p-2.5">
-            <div className="text-lg font-bold text-teal-700">
-              {endorsementCount}
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-xs text-slate-500">
+              嗨，{user?.displayName ?? "朋友"}（{user?.region ?? "尚未設定地區"}）
             </div>
-            <div className="text-[11px] text-slate-500">我的口袋名單</div>
+            <h1 className="mt-0.5 text-base font-bold text-slate-900">
+              搜尋一度與二度熟人口袋名單
+            </h1>
           </div>
-          <div className="rounded-xl bg-slate-50 p-2.5">
-            <div className="text-lg font-bold text-amber-600">
-              {user?.pointsBalance ?? 0}
-            </div>
-            <div className="text-[11px] text-slate-500">感謝咖啡點</div>
-          </div>
+          <Link
+            href="/profile"
+            className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-200"
+          >
+            {friendCount} 位好友 · {endorsementCount} 筆口袋
+          </Link>
         </div>
       </section>
 
-      <section className="space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-800">服務分類</h2>
-          <span className="text-xs text-slate-400">M3 開放二度人脈搜尋</span>
-        </div>
-        <div className="grid grid-cols-2 gap-2.5">
-          {SERVICE_CATEGORIES.map((cat) => (
-            <div
-              key={cat.id}
-              className="rounded-xl border border-slate-200 bg-white p-3.5"
-            >
-              <div className="text-sm font-semibold text-slate-900">
-                {cat.label}
-              </div>
-              <div className="mt-1 text-xs text-slate-500">
-                {cat.description}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+      <TrustSearchClient
+        results={searchResults}
+        initialCategory={category}
+        initialArea={area}
+        initialKeyword={keyword}
+      />
     </div>
   );
 }

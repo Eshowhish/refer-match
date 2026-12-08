@@ -1,0 +1,164 @@
+import { ClaimStatus, EndorsementTier, Prisma, PrismaClient } from "@prisma/client";
+import { prisma as defaultPrisma } from "@/server/db";
+import type { ProviderSearchResultDTO } from "@/server/dto/search.dto";
+
+export interface SearchProvidersInput {
+  seekerUserId: string;
+  category?: string;
+  serviceArea?: string;
+  keyword?: string;
+  limit?: number;
+}
+
+interface RawSearchRow {
+  id: string;
+  name: string;
+  categories: string[];
+  serviceAreas: string[];
+  claimStatus: ClaimStatus;
+  hasPhone: boolean;
+  hasLineContact: boolean;
+  degree: number;
+  tier: EndorsementTier;
+  comment: string;
+  connectorIds: string[];
+  connectorNames: string[];
+  networkEndorsementCount: number;
+  isUnlockedByMe: boolean;
+}
+
+export class GraphSearchService {
+  constructor(private readonly db: PrismaClient = defaultPrisma) {}
+
+  async searchTrustedNetwork(
+    input: SearchProvidersInput
+  ): Promise<ProviderSearchResultDTO[]> {
+    const { seekerUserId } = input;
+    const category = input.category?.trim() || undefined;
+    const serviceArea = input.serviceArea?.trim() || undefined;
+    const keyword = input.keyword?.trim() || undefined;
+    const limit = Math.min(Math.max(input.limit ?? 30, 1), 100);
+
+    const categoryFilter = category
+      ? Prisma.sql`AND ${category} = ANY(p."categories")`
+      : Prisma.empty;
+
+    const areaFilter = serviceArea
+      ? Prisma.sql`AND ${serviceArea} = ANY(p."serviceAreas")`
+      : Prisma.empty;
+
+    const keywordFilter = keyword
+      ? Prisma.sql`AND p."name" ILIKE ${`%${keyword}%`}`
+      : Prisma.empty;
+
+    const rows = await this.db.$queryRaw<RawSearchRow[]>(Prisma.sql`
+      WITH
+        deg1_edges AS (
+          SELECT
+            e."providerId",
+            1::int AS degree,
+            e."tier"::text AS tier,
+            e."comment",
+            e."createdAt" AS "endorsedAt",
+            ARRAY[u1."id"] AS "connectorIds",
+            ARRAY[u1."displayName"] AS "connectorNames"
+          FROM "Friendship" f1
+          INNER JOIN "Endorsement" e ON e."referrerUserId" = f1."friendId"
+          INNER JOIN "User" u1 ON u1."id" = f1."friendId"
+          WHERE f1."userId" = ${seekerUserId}
+        ),
+        deg2_edges AS (
+          SELECT
+            e."providerId",
+            2::int AS degree,
+            e."tier"::text AS tier,
+            e."comment",
+            e."createdAt" AS "endorsedAt",
+            ARRAY[u1."id", u2."id"] AS "connectorIds",
+            ARRAY[u1."displayName", u2."displayName"] AS "connectorNames"
+          FROM "Friendship" f1
+          INNER JOIN "Friendship" f2 ON f2."userId" = f1."friendId"
+          INNER JOIN "Endorsement" e ON e."referrerUserId" = f2."friendId"
+          INNER JOIN "User" u1 ON u1."id" = f1."friendId"
+          INNER JOIN "User" u2 ON u2."id" = f2."friendId"
+          WHERE f1."userId" = ${seekerUserId}
+            AND f2."friendId" <> ${seekerUserId}
+            AND NOT EXISTS (
+              SELECT 1 FROM "Friendship" fx
+              WHERE fx."userId" = ${seekerUserId} AND fx."friendId" = f2."friendId"
+            )
+        ),
+        all_edges AS (
+          SELECT * FROM deg1_edges
+          UNION ALL
+          SELECT * FROM deg2_edges
+        ),
+        ranked_edges AS (
+          SELECT
+            ae.*,
+            COUNT(*) OVER (PARTITION BY ae."providerId")::int AS "networkEndorsementCount",
+            ROW_NUMBER() OVER (
+              PARTITION BY ae."providerId"
+              ORDER BY
+                ae.degree ASC,
+                CASE WHEN ae.tier = 'PERSONALLY_HIRED' THEN 1 ELSE 2 END ASC,
+                ae."endorsedAt" DESC
+            ) AS rn
+          FROM all_edges ae
+        )
+      SELECT
+        p."id",
+        p."name",
+        p."categories",
+        p."serviceAreas",
+        p."claimStatus"::text AS "claimStatus",
+        (p."phone" IS NOT NULL AND p."phone" <> '') AS "hasPhone",
+        (p."lineContact" IS NOT NULL AND p."lineContact" <> '') AS "hasLineContact",
+        re.degree,
+        re.tier,
+        re."comment",
+        re."connectorIds",
+        re."connectorNames",
+        re."networkEndorsementCount",
+        EXISTS (
+          SELECT 1 FROM "ReferralLead" rl
+          WHERE rl."seekerUserId" = ${seekerUserId}
+            AND rl."providerId" = p."id"
+            AND rl."status" <> 'CANCELLED'
+        ) AS "isUnlockedByMe"
+      FROM ranked_edges re
+      INNER JOIN "ProviderProfile" p ON p."id" = re."providerId"
+      WHERE re.rn = 1
+        AND p."status" = 'ACTIVE'
+        ${categoryFilter}
+        ${areaFilter}
+        ${keywordFilter}
+      ORDER BY
+        re.degree ASC,
+        CASE WHEN re.tier = 'PERSONALLY_HIRED' THEN 1 ELSE 2 END ASC,
+        p."hiddenTrustScore" DESC,
+        re."networkEndorsementCount" DESC,
+        p."createdAt" DESC
+      LIMIT ${limit}
+    `);
+
+    return rows.map((row) => ({
+      providerId: row.id,
+      name: row.name,
+      categories: row.categories,
+      serviceAreas: row.serviceAreas,
+      claimStatus: row.claimStatus,
+      hasPhone: Boolean(row.hasPhone),
+      hasLineContact: Boolean(row.hasLineContact),
+      degree: row.degree === 1 ? 1 : 2,
+      tier: row.tier,
+      comment: row.comment,
+      connectorIds: row.connectorIds,
+      connectorNames: row.connectorNames,
+      networkEndorsementCount: row.networkEndorsementCount,
+      isUnlockedByMe: Boolean(row.isUnlockedByMe),
+    }));
+  }
+}
+
+export const graphSearchService = new GraphSearchService();

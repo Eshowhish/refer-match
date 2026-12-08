@@ -3,7 +3,10 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-const PG_DATA_DIR = path.resolve(process.cwd(), ".pgdata");
+const PG_DATA_DIR = path.resolve(
+  process.cwd(),
+  process.env.LOCAL_PG_DIR ?? ".pgdata"
+);
 const DB_NAME = "refermatch";
 const DB_USER = "refermatch";
 const DB_PASS = "refermatch";

@@ -15,7 +15,7 @@
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
     "test": "vitest run",
-    "test:db": "tsx scripts/with-local-db.ts \"npm run test\"",
+    "test:db": "LOCAL_PG_DIR=.pgdata-test LOCAL_PG_PORT=5433 tsx scripts/with-local-db.ts \"npx prisma db push --skip-generate && npm run db:seed && npm run test\"",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
   },
