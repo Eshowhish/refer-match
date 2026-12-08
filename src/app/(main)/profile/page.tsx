@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { auth, signOut } from "@/server/auth";
 import { prisma } from "@/server/db";
+import { providerService } from "@/server/services/provider.service";
+import { getCategoryLabel } from "@/lib/taxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -8,15 +10,18 @@ export default async function ProfilePage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=/profile");
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: {
-      displayName: true,
-      region: true,
-      pointsBalance: true,
-      email: true,
-    },
-  });
+  const [user, claimedProvider] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: {
+        displayName: true,
+        region: true,
+        pointsBalance: true,
+        email: true,
+      },
+    }),
+    providerService.getClaimedProvider(session.user.id),
+  ]);
 
   return (
     <div className="space-y-4">
@@ -35,6 +40,46 @@ export default async function ProfilePage() {
           </div>
         </div>
       </div>
+
+      {claimedProvider && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-emerald-800">
+              已認領的師傅名片
+            </span>
+            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+              {claimedProvider.status === "ACTIVE" ? "接案中" : "已停權"}
+            </span>
+          </div>
+          <h2 className="mt-1.5 text-base font-bold text-slate-900">
+            {claimedProvider.name}
+          </h2>
+          <div className="mt-2 flex flex-wrap gap-1">
+            {claimedProvider.categories.map((cat) => (
+              <span
+                key={cat}
+                className="rounded-md bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700"
+              >
+                {getCategoryLabel(cat)}
+              </span>
+            ))}
+            {claimedProvider.serviceAreas.map((area) => (
+              <span
+                key={area}
+                className="rounded-md border border-emerald-200 bg-white px-2 py-0.5 text-[11px] text-slate-600"
+              >
+                {area}
+              </span>
+            ))}
+          </div>
+          <div className="mt-2.5 text-xs text-slate-600">
+            {claimedProvider.phone && <div>電話：{claimedProvider.phone}</div>}
+            {claimedProvider.lineContact && (
+              <div>LINE：{claimedProvider.lineContact}</div>
+            )}
+          </div>
+        </div>
+      )}
 
       <form
         action={async () => {

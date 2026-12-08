@@ -1,0 +1,177 @@
+import { describe, it, expect, afterAll } from "vitest";
+import { ClaimStatus, EndorsementTier, PrismaClient } from "@prisma/client";
+import { DomainError, ProviderService } from "@/server/services/provider.service";
+
+const prisma = new PrismaClient();
+const service = new ProviderService(prisma);
+
+const createdProviderIds: string[] = [];
+const createdUserIds: string[] = [];
+
+afterAll(async () => {
+  if (createdProviderIds.length > 0) {
+    await prisma.providerProfile.deleteMany({
+      where: { id: { in: createdProviderIds } },
+    });
+  }
+  if (createdUserIds.length > 0) {
+    await prisma.user.deleteMany({
+      where: { id: { in: createdUserIds } },
+    });
+  }
+  await prisma.$disconnect();
+});
+
+describe("M2 Pocket List & Proxy Provider Claim Flow", () => {
+  it("creates a proxy provider + endorsement and omits hiddenTrustScore from DTO", async () => {
+    const created = await service.createProxyProvider("user_ming", {
+      name: "張師傅 - 竹北木工",
+      phone: "0988-111-222",
+      lineContact: "chang_wood",
+      categories: ["renovation_carpentry"],
+      serviceAreas: ["新竹縣竹北市", "新竹市東區"],
+      tier: EndorsementTier.PERSONALLY_HIRED,
+      comment: "系統櫃修繕超細心，收費非常公道！",
+    });
+    createdProviderIds.push(created.provider.id);
+
+    expect(created.provider.name).toBe("張師傅 - 竹北木工");
+    expect(created.provider.claimStatus).toBe(ClaimStatus.UNCLAIMED);
+    expect(created.tier).toBe(EndorsementTier.PERSONALLY_HIRED);
+    expect("hiddenTrustScore" in created.provider).toBe(false);
+
+    const list = await service.listPocketList("user_ming");
+    expect(list.some((item) => item.provider.id === created.provider.id)).toBe(
+      true
+    );
+  });
+
+  it("rejects proxy provider when both phone and lineContact are empty", async () => {
+    await expect(
+      service.createProxyProvider("user_ming", {
+        name: "無聯絡師傅",
+        phone: "",
+        lineContact: "",
+        categories: ["plumbing_electrical"],
+        serviceAreas: ["新竹縣竹北市"],
+        tier: EndorsementTier.ACQUAINTANCE_ONLY,
+        comment: "測試驗證錯誤訊息",
+      })
+    ).rejects.toThrow(/電話與 LINE ID/);
+  });
+
+  it("allows owner to update endorsement and blocks non-owner", async () => {
+    const created = await service.createProxyProvider("user_ming", {
+      name: "黃師傅 - 居家清潔",
+      phone: "0911-222-333",
+      lineContact: "",
+      categories: ["home_cleaning"],
+      serviceAreas: ["新竹縣竹北市"],
+      tier: EndorsementTier.ACQUAINTANCE_ONLY,
+      comment: "朋友推薦過評價不錯",
+    });
+    createdProviderIds.push(created.provider.id);
+
+    await expect(
+      service.updateEndorsement("user_hua", {
+        endorsementId: created.endorsementId,
+        tier: EndorsementTier.PERSONALLY_HIRED,
+        comment: "惡意竄改他人推薦",
+      })
+    ).rejects.toThrow(DomainError);
+
+    await service.updateEndorsement("user_ming", {
+      endorsementId: created.endorsementId,
+      tier: EndorsementTier.PERSONALLY_HIRED,
+      comment: "後來親自請來打掃，非常乾淨準時！",
+    });
+
+    const list = await service.listPocketList("user_ming");
+    const updated = list.find(
+      (i) => i.endorsementId === created.endorsementId
+    );
+    expect(updated?.tier).toBe(EndorsementTier.PERSONALLY_HIRED);
+    expect(updated?.comment).toContain("非常乾淨準時");
+
+    await service.removeFromPocketList("user_ming", created.endorsementId);
+    const listAfterDelete = await service.listPocketList("user_ming");
+    expect(
+      listAfterDelete.some((i) => i.endorsementId === created.endorsementId)
+    ).toBe(false);
+  });
+
+  it("handles 1-click claim token lifecycle and prevents double claiming", async () => {
+    const providerAccount = await prisma.user.create({
+      data: {
+        displayName: "李師傅本人",
+        region: "新竹縣竹北市",
+      },
+    });
+    createdUserIds.push(providerAccount.id);
+
+    const created = await service.createProxyProvider("user_hua", {
+      name: "李師傅 - 電器維修",
+      phone: "0955-666-777",
+      lineContact: "lee_fix",
+      categories: ["ac_appliance"],
+      serviceAreas: ["新竹縣竹北市"],
+      tier: EndorsementTier.PERSONALLY_HIRED,
+      comment: "修冰箱速度快又專業",
+    });
+    createdProviderIds.push(created.provider.id);
+
+    // Non-endorser cannot generate claim link
+    await expect(
+      service.createClaimToken("user_wei", created.provider.id)
+    ).rejects.toThrow(DomainError);
+
+    const { token } = await service.createClaimToken(
+      "user_hua",
+      created.provider.id
+    );
+
+    const preview = await service.getClaimPreview(token);
+    expect(preview.tokenStatus).toBe("VALID");
+    expect(preview.provider?.name).toBe("李師傅 - 電器維修");
+    expect(preview.provider?.referrerNames).toContain("阿華");
+
+    // Claim provider
+    const claimed = await service.claimProviderByToken(
+      providerAccount.id,
+      token
+    );
+    expect(claimed.claimStatus).toBe(ClaimStatus.CLAIMED);
+
+    // Token preview now shows USED
+    const previewAfter = await service.getClaimPreview(token);
+    expect(previewAfter.tokenStatus).toBe("USED");
+
+    // Reusing token fails
+    await expect(
+      service.claimProviderByToken("user_wei", token)
+    ).rejects.toThrow(DomainError);
+
+    // Claimed owner can update profile; non-owner cannot
+    await expect(
+      service.updateClaimedProvider("user_hua", {
+        providerId: claimed.id,
+        name: "竄改名稱",
+        phone: "0900-000-000",
+        lineContact: "",
+        categories: ["ac_appliance"],
+        serviceAreas: ["新竹縣竹北市"],
+      })
+    ).rejects.toThrow(DomainError);
+
+    const edited = await service.updateClaimedProvider(providerAccount.id, {
+      providerId: claimed.id,
+      name: "李師傅家電維修工作室",
+      phone: "0955-666-777",
+      lineContact: "lee_fix_pro",
+      categories: ["ac_appliance", "plumbing_electrical"],
+      serviceAreas: ["新竹縣竹北市", "新竹市東區"],
+    });
+    expect(edited.name).toBe("李師傅家電維修工作室");
+    expect(edited.categories).toHaveLength(2);
+  });
+});

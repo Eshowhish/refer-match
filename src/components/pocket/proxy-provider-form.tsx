@@ -1,0 +1,293 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { EndorsementTier } from "@prisma/client";
+import { SERVICE_AREA_GROUPS, SERVICE_CATEGORIES } from "@/lib/taxonomy";
+import { createProxyProviderAction } from "@/app/(main)/pocket/actions";
+import { cn } from "@/lib/utils";
+
+export function ProxyProviderForm({
+  onSuccess,
+  onCancel,
+}: {
+  onSuccess: () => void;
+  onCancel: () => void;
+}) {
+  const [isPending, startTransition] = useTransition();
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [lineContact, setLineContact] = useState("");
+  const [categories, setCategories] = useState<string[]>([]);
+  const [selectedCity, setSelectedCity] = useState<string>(
+    SERVICE_AREA_GROUPS[0].city
+  );
+  const [serviceAreas, setServiceAreas] = useState<string[]>([]);
+  const [tier, setTier] = useState<EndorsementTier>(
+    EndorsementTier.PERSONALLY_HIRED
+  );
+  const [comment, setComment] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const currentCityGroup =
+    SERVICE_AREA_GROUPS.find((g) => g.city === selectedCity) ??
+    SERVICE_AREA_GROUPS[0];
+
+  function toggleCategory(id: string) {
+    setCategories((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  }
+
+  function toggleArea(area: string) {
+    setServiceAreas((prev) =>
+      prev.includes(area)
+        ? prev.filter((item) => item !== area)
+        : [...prev, area]
+    );
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    startTransition(async () => {
+      const res = await createProxyProviderAction({
+        name,
+        phone,
+        lineContact,
+        categories,
+        serviceAreas,
+        tier,
+        comment,
+      });
+
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+
+      onSuccess();
+    });
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="space-y-4 rounded-2xl border border-teal-200 bg-white p-4 shadow-xs"
+    >
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-bold text-slate-900">
+          新增口袋師傅（待認領名片）
+        </h2>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="text-xs text-slate-500 hover:text-slate-700"
+        >
+          取消
+        </button>
+      </div>
+
+      {/* Name */}
+      <div className="space-y-1">
+        <label className="block text-xs font-semibold text-slate-700">
+          師傅稱呼 / 招牌名稱 *
+        </label>
+        <input
+          type="text"
+          required
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="例：陳師傅 - 竹北水電"
+          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-600"
+        />
+      </div>
+
+      {/* Categories */}
+      <div className="space-y-1.5">
+        <label className="block text-xs font-semibold text-slate-700">
+          服務分類（可複選）*
+        </label>
+        <div className="flex flex-wrap gap-1.5">
+          {SERVICE_CATEGORIES.map((cat) => {
+            const active = categories.includes(cat.id);
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => toggleCategory(cat.id)}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs font-medium transition",
+                  active
+                    ? "border-teal-700 bg-teal-700 text-white"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:border-teal-400"
+                )}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Service Areas */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <label className="block text-xs font-semibold text-slate-700">
+            服務地區（可複選）*
+          </label>
+          <select
+            value={selectedCity}
+            onChange={(e) => setSelectedCity(e.target.value)}
+            className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
+          >
+            {SERVICE_AREA_GROUPS.map((g) => (
+              <option key={g.city} value={g.city}>
+                {g.city}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {currentCityGroup.districts.map((district) => {
+            const fullArea = `${currentCityGroup.city}${district}`;
+            const active = serviceAreas.includes(fullArea);
+            return (
+              <button
+                key={fullArea}
+                type="button"
+                onClick={() => toggleArea(fullArea)}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-xs transition",
+                  active
+                    ? "border-teal-700 bg-teal-50 font-semibold text-teal-800"
+                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                )}
+              >
+                {district}
+              </button>
+            );
+          })}
+        </div>
+
+        {serviceAreas.length > 0 && (
+          <div className="flex flex-wrap gap-1 pt-1">
+            {serviceAreas.map((area) => (
+              <span
+                key={area}
+                className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-800"
+              >
+                {area}
+                <button
+                  type="button"
+                  onClick={() => toggleArea(area)}
+                  className="text-teal-600 hover:text-teal-900"
+                  aria-label={`移除 ${area}`}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Contact */}
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="space-y-1">
+          <label className="block text-xs font-semibold text-slate-700">
+            聯絡電話
+          </label>
+          <input
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="0912-345-678"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-600"
+          />
+        </div>
+        <div className="space-y-1">
+          <label className="block text-xs font-semibold text-slate-700">
+            LINE ID
+          </label>
+          <input
+            type="text"
+            value={lineContact}
+            onChange={(e) => setLineContact(e.target.value)}
+            placeholder="選填（與電話擇一）"
+            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-600"
+          />
+        </div>
+      </div>
+
+      {/* Tier */}
+      <div className="space-y-1.5">
+        <label className="block text-xs font-semibold text-slate-700">
+          推薦程度 *
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setTier(EndorsementTier.PERSONALLY_HIRED)}
+            className={cn(
+              "rounded-xl border p-2.5 text-left transition",
+              tier === EndorsementTier.PERSONALLY_HIRED
+                ? "border-teal-700 bg-teal-50"
+                : "border-slate-200 bg-white"
+            )}
+          >
+            <div className="text-xs font-bold text-slate-900">親自雇用過</div>
+            <div className="mt-0.5 text-[11px] text-slate-500">
+              高信任權重・享完整感謝點
+            </div>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTier(EndorsementTier.ACQUAINTANCE_ONLY)}
+            className={cn(
+              "rounded-xl border p-2.5 text-left transition",
+              tier === EndorsementTier.ACQUAINTANCE_ONLY
+                ? "border-teal-700 bg-teal-50"
+                : "border-slate-200 bg-white"
+            )}
+          >
+            <div className="text-xs font-bold text-slate-900">認識但未雇用</div>
+            <div className="mt-0.5 text-[11px] text-slate-500">
+              親友介紹或熟識口碑
+            </div>
+          </button>
+        </div>
+      </div>
+
+      {/* Comment */}
+      <div className="space-y-1">
+        <label className="block text-xs font-semibold text-slate-700">
+          一句話推薦評語 *
+        </label>
+        <textarea
+          required
+          rows={2}
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          placeholder="例：修漏水很細心、報價透明不亂加價"
+          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-600"
+        />
+      </div>
+
+      {error && (
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-xs font-medium text-red-600">
+          {error}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        disabled={isPending}
+        className="w-full rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+      >
+        {isPending ? "儲存中..." : "加入我的口袋名單"}
+      </button>
+    </form>
+  );
+}

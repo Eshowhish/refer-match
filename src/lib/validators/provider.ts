@@ -1,0 +1,71 @@
+import { z } from "zod";
+import { EndorsementTier } from "@prisma/client";
+import { isValidCategory, isValidServiceArea } from "@/lib/taxonomy";
+
+export const createProxyProviderSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, "請輸入師傅名稱或稱呼（至少 2 字）")
+      .max(50, "名稱最多 50 字"),
+    phone: z.string().trim().max(30, "電話格式過長").optional().default(""),
+    lineContact: z
+      .string()
+      .trim()
+      .max(60, "LINE ID 過長")
+      .optional()
+      .default(""),
+    categories: z
+      .array(z.string())
+      .min(1, "請至少選擇 1 個服務分類")
+      .refine((arr) => arr.every(isValidCategory), "包含無效的服務分類"),
+    serviceAreas: z
+      .array(z.string())
+      .min(1, "請至少選擇 1 個服務地區")
+      .refine((arr) => arr.every(isValidServiceArea), "包含無效的服務地區"),
+    tier: z.nativeEnum(EndorsementTier),
+    comment: z
+      .string()
+      .trim()
+      .min(4, "請用一句話簡述推薦原因（至少 4 字）")
+      .max(200, "推薦評語最多 200 字"),
+  })
+  .refine((data) => Boolean(data.phone || data.lineContact), {
+    message: "電話與 LINE ID 請至少填寫一項",
+    path: ["phone"],
+  });
+
+export const updateEndorsementSchema = z.object({
+  endorsementId: z.string().min(1),
+  tier: z.nativeEnum(EndorsementTier),
+  comment: z
+    .string()
+    .trim()
+    .min(4, "推薦評語至少 4 字")
+    .max(200, "推薦評語最多 200 字"),
+});
+
+export const updateClaimedProviderSchema = z
+  .object({
+    providerId: z.string().min(1),
+    name: z.string().trim().min(2, "名稱至少 2 字").max(50),
+    phone: z.string().trim().max(30).optional().default(""),
+    lineContact: z.string().trim().max(60).optional().default(""),
+    categories: z
+      .array(z.string())
+      .min(1, "請至少選擇 1 個服務分類")
+      .refine((arr) => arr.every(isValidCategory), "包含無效的服務分類"),
+    serviceAreas: z
+      .array(z.string())
+      .min(1, "請至少選擇 1 個服務地區")
+      .refine((arr) => arr.every(isValidServiceArea), "包含無效的服務地區"),
+  })
+  .refine((data) => Boolean(data.phone || data.lineContact), {
+    message: "電話與 LINE ID 請至少填寫一項",
+    path: ["phone"],
+  });
+
+export type CreateProxyProviderInput = z.infer<typeof createProxyProviderSchema>;
+export type UpdateEndorsementInput = z.infer<typeof updateEndorsementSchema>;
+export type UpdateClaimedProviderInput = z.infer<typeof updateClaimedProviderSchema>;
