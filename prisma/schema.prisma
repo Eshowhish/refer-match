@@ -1,0 +1,282 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// Enums
+// ==========================================
+
+enum FriendshipSource {
+  INVITE_LINK
+  REQUEST_CARD_CHAIN
+}
+
+enum ClaimStatus {
+  UNCLAIMED
+  CLAIMED
+}
+
+enum ProviderStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum EndorsementTier {
+  PERSONALLY_HIRED
+  ACQUAINTANCE_ONLY
+}
+
+enum ReferralRequestStatus {
+  OPEN
+  MATCHED
+  CLOSED
+}
+
+enum ReferralLeadStatus {
+  UNLOCKED
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationType {
+  PASS_UNLOCKED
+  JOB_COMPLETED
+  POINTS_CREDITED
+  REQUEST_RECOMMENDED
+}
+
+// ==========================================
+// Auth.js & User Models
+// ==========================================
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  displayName   String
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  lineUserId    String?   @unique
+  region        String?
+  pointsBalance Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Auth.js relations
+  accounts Account[]
+  sessions Session[]
+
+  // Social graph (bidirectional directed edges)
+  friendshipsOut Friendship[] @relation("UserFriendshipsOut")
+  friendshipsIn  Friendship[] @relation("UserFriendshipsIn")
+
+  // Domain relations
+  createdProviders ProviderProfile[] @relation("ProviderCreator")
+  claimedProvider  ProviderProfile?  @relation("ProviderClaimant")
+  endorsements     Endorsement[]
+  referralRequests ReferralRequest[]
+  seekerLeads      ReferralLead[]    @relation("SeekerLeads")
+  rewardLedgers    RewardLedger[]
+  notifications    Notification[]
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+// ==========================================
+// Social Graph
+// ==========================================
+
+model Friendship {
+  userId    String
+  friendId  String
+  source    FriendshipSource @default(INVITE_LINK)
+  createdAt DateTime         @default(now())
+
+  user   User @relation("UserFriendshipsOut", fields: [userId], references: [id], onDelete: Cascade)
+  friend User @relation("UserFriendshipsIn", fields: [friendId], references: [id], onDelete: Cascade)
+
+  @@id([userId, friendId])
+  @@index([friendId])
+}
+
+// ==========================================
+// Supply Side (Providers & Endorsements)
+// ==========================================
+
+model ProviderProfile {
+  id               String         @id @default(cuid())
+  name             String
+  phone            String?
+  lineContact      String?
+  categories       String[]
+  serviceAreas     String[]
+  claimStatus      ClaimStatus    @default(UNCLAIMED)
+  claimedByUserId  String?        @unique
+  createdByUserId  String?
+  hiddenTrustScore Int            @default(100)
+  status           ProviderStatus @default(ACTIVE)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  claimedByUser User?                @relation("ProviderClaimant", fields: [claimedByUserId], references: [id], onDelete: SetNull)
+  createdByUser User?                @relation("ProviderCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  claimTokens   ProviderClaimToken[]
+  endorsements  Endorsement[]
+  leads         ReferralLead[]
+
+  @@index([status])
+  @@index([categories], type: Gin)
+  @@index([serviceAreas], type: Gin)
+}
+
+model ProviderClaimToken {
+  id         String    @id @default(cuid())
+  providerId String
+  token      String    @unique
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  provider ProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@index([providerId])
+}
+
+model Endorsement {
+  id             String          @id @default(cuid())
+  referrerUserId String
+  providerId     String
+  tier           EndorsementTier
+  comment        String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  referrer User            @relation(fields: [referrerUserId], references: [id], onDelete: Cascade)
+  provider ProviderProfile @relation(fields: [providerId], references: [id], onDelete: Cascade)
+
+  @@unique([referrerUserId, providerId])
+  @@index([referrerUserId])
+  @@index([providerId])
+}
+
+// ==========================================
+// Demand Side (Requests, Leads, Feedback, Ledger)
+// ==========================================
+
+model ReferralRequest {
+  id           String                @id @default(cuid())
+  seekerUserId String
+  category     String
+  serviceArea  String
+  description  String
+  shareToken   String                @unique
+  status       ReferralRequestStatus @default(OPEN)
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  seeker User           @relation(fields: [seekerUserId], references: [id], onDelete: Cascade)
+  leads  ReferralLead[]
+
+  @@index([seekerUserId, status])
+}
+
+model ReferralLead {
+  id                    String             @id @default(cuid())
+  passCode              String             @unique
+  seekerUserId          String
+  providerId            String
+  connectorChainUserIds String[]
+  requestId             String?
+  status                ReferralLeadStatus @default(UNLOCKED)
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+
+  seeker   User             @relation("SeekerLeads", fields: [seekerUserId], references: [id], onDelete: Cascade)
+  provider ProviderProfile  @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  request  ReferralRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  feedback Feedback?
+  ledgers  RewardLedger[]
+
+  @@index([seekerUserId, createdAt])
+  @@index([providerId])
+}
+
+model Feedback {
+  id                String   @id @default(cuid())
+  leadId            String   @unique
+  isPositive        Boolean
+  publicComment     String?
+  privateFlagReason String?
+  createdAt         DateTime @default(now())
+
+  lead ReferralLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+}
+
+model RewardLedger {
+  id             String   @id @default(cuid())
+  userId         String
+  leadId         String
+  pointsDelta    Int
+  reason         String
+  idempotencyKey String   @unique
+  createdAt      DateTime @default(now())
+
+  user User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lead ReferralLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  payload   Json
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
+}

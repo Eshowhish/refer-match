@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: refermatch-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: refermatch
+      POSTGRES_PASSWORD: refermatch
+      POSTGRES_DB: refermatch
+    ports:
+      - "5432:5432"
+    volumes:
+      - refermatch_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U refermatch -d refermatch"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  refermatch_pgdata:

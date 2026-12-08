@@ -1,0 +1,10 @@
+{
+  "name": "ReferMatch 熟人推薦技能媒合",
+  "short_name": "ReferMatch",
+  "description": "從一度與二度熟人口袋名單找到值得信賴的在地好師傅",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "lang": "zh-TW"
+}
