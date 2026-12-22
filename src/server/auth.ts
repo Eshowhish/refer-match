@@ -13,6 +13,7 @@ if (process.env.AUTH_LINE_ID && process.env.AUTH_LINE_SECRET) {
     Line({
       clientId: process.env.AUTH_LINE_ID,
       clientSecret: process.env.AUTH_LINE_SECRET,
+      checks: ["pkce", "state"],
       authorization: {
         params: {
           scope: "openid profile",
