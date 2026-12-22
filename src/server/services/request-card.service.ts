@@ -9,6 +9,7 @@ import {
 } from "@prisma/client";
 import { prisma as defaultPrisma } from "@/server/db";
 import { DomainError } from "@/server/services/provider.service";
+import { lineMessagingService } from "@/server/services/line-messaging.service";
 import type {
   PublicRequestCardDTO,
   RequestCardDTO,
@@ -319,6 +320,13 @@ export class RequestCardService {
         },
       });
 
+      void lineMessagingService
+        .pushTextToUsers(
+          [request.seekerUserId],
+          `【ReferMatch 求推薦卡有回覆囉！】\n${recommender?.displayName ?? "熟人好友"} 推薦了「${provider.name}」給你，快打開 ReferMatch 查看並解鎖聯絡方式！`
+        )
+        .catch(() => {});
+
       return { providerId: provider.id, degreeCreated };
     });
   }
@@ -392,6 +400,13 @@ export class RequestCardService {
           },
         },
       });
+
+      void lineMessagingService
+        .pushTextToUsers(
+          [request.seekerUserId],
+          `【ReferMatch 求推薦卡有回覆囉！】\n${endorsement.referrer.displayName} 推薦了「${endorsement.provider.name}」給你，快打開 ReferMatch 查看並解鎖聯絡方式！`
+        )
+        .catch(() => {});
 
       return { providerId: endorsement.provider.id, degreeCreated };
     });

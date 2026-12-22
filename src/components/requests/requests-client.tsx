@@ -13,6 +13,7 @@ import {
   closeRequestCardAction,
   createRequestCardAction,
 } from "@/app/(main)/requests/actions";
+import { buildShareUrl, shareRequestCardViaLine } from "@/lib/liff-share";
 
 const STATUS_BADGE: Record<
   RequestCardDTO["status"],
@@ -92,7 +93,7 @@ export function RequestsClient({
   }
 
   async function handleCopy(token: string) {
-    const fullUrl = `${window.location.origin}/r/${token}`;
+    const fullUrl = buildShareUrl(`/r/${token}`);
     try {
       await navigator.clipboard.writeText(fullUrl);
       setCopiedToken(token);
@@ -103,10 +104,12 @@ export function RequestsClient({
   }
 
   function handleLineShare(item: RequestCardDTO) {
-    const fullUrl = `${window.location.origin}/r/${item.shareToken}`;
-    const text = `幫個忙！我最近在「${item.serviceArea}」想找【${getCategoryLabel(item.category)}】的好師傅：${item.description}\n有認識推薦的師傅可以直接點這裡填寫或幫我轉傳：\n${fullUrl}`;
-    const lineUrl = `https://line.me/R/msg/text/?${encodeURIComponent(text)}`;
-    window.open(lineUrl, "_blank", "noopener,noreferrer");
+    void shareRequestCardViaLine({
+      shareToken: item.shareToken,
+      categoryLabel: getCategoryLabel(item.category),
+      serviceArea: item.serviceArea,
+      description: item.description,
+    });
   }
 
   return (

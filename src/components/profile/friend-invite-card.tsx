@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { UserPlus, Check, Users } from "lucide-react";
+import { UserPlus, Check, Users, Share2 } from "lucide-react";
 import type { FriendSummaryDTO } from "@/server/dto/search.dto";
+import { buildShareUrl, shareFriendInviteViaLine } from "@/lib/liff-share";
 
 export function FriendInviteCard({
   userId,
@@ -16,7 +17,7 @@ export function FriendInviteCard({
   const invitePath = `/invite/${userId}`;
 
   async function handleCopyInvite() {
-    const fullUrl = `${window.location.origin}${invitePath}`;
+    const fullUrl = buildShareUrl(invitePath);
     try {
       await navigator.clipboard.writeText(fullUrl);
       setCopied(true);
@@ -24,6 +25,10 @@ export function FriendInviteCard({
     } catch {
       // Fallback if clipboard unavailable
     }
+  }
+
+  function handleLineInvite() {
+    void shareFriendInviteViaLine({ userId });
   }
 
   return (
@@ -35,23 +40,33 @@ export function FriendInviteCard({
             我的一度好友（{friends.length}）
           </h2>
         </div>
-        <button
-          type="button"
-          onClick={handleCopyInvite}
-          className="inline-flex items-center gap-1 rounded-lg bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
-        >
-          {copied ? (
-            <>
-              <Check className="h-3.5 w-3.5" />
-              已複製邀請連結
-            </>
-          ) : (
-            <>
-              <UserPlus className="h-3.5 w-3.5" />
-              複製邀請連結
-            </>
-          )}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleLineInvite}
+            className="inline-flex items-center gap-1 rounded-lg bg-[#06C755] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#05b34c]"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            LINE 邀請
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyInvite}
+            className="inline-flex items-center gap-1 rounded-lg bg-teal-50 px-2.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100"
+          >
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5" />
+                已複製
+              </>
+            ) : (
+              <>
+                <UserPlus className="h-3.5 w-3.5" />
+                複製連結
+              </>
+            )}
+          </button>
+        </div>
       </div>
 
       <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px]">

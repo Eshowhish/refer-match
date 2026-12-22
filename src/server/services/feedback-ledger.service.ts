@@ -7,6 +7,7 @@ import {
 } from "@prisma/client";
 import { prisma as defaultPrisma } from "@/server/db";
 import { DomainError } from "@/server/services/provider.service";
+import { lineMessagingService } from "@/server/services/line-messaging.service";
 import {
   submitFeedbackSchema,
   type SubmitFeedbackInput,
@@ -193,6 +194,13 @@ export class FeedbackLedgerService {
               },
             },
           });
+
+          void lineMessagingService
+            .pushTextToUsers(
+              [connectorId],
+              `【ReferMatch 感謝咖啡金入帳】\n🎉 你獲得了 +${pointsDelta} 點感謝咖啡金！\n原因：${reason}`
+            )
+            .catch(() => {});
 
           totalPointsAwarded += pointsDelta;
         }

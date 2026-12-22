@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { auth } from "@/server/auth";
+import { LiffAutoLogin } from "@/components/liff/liff-auto-login";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -14,14 +16,17 @@ export const viewport: Viewport = {
   themeColor: "#0f766e",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const session = await auth();
+
   return (
     <html lang="zh-TW">
       <body className="min-h-dvh bg-slate-100 text-slate-900">
+        <LiffAutoLogin isAuthenticated={Boolean(session?.user?.id)} />
         <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-slate-50 shadow-sm">
           {children}
         </div>

@@ -7,6 +7,7 @@ import {
 import { prisma as defaultPrisma } from "@/server/db";
 import { DomainError } from "@/server/services/provider.service";
 import { GraphSearchService } from "@/server/services/graph-search.service";
+import { lineMessagingService } from "@/server/services/line-messaging.service";
 import type {
   ReferralPassDTO,
   UnlockedPassSummaryDTO,
@@ -82,7 +83,14 @@ export class UnlockPassService {
     const dailyLimit = this.getDailyLimit();
 
     // 2. Transactional quota check + pass generation + connector notifications
-    return this.db.$transaction(async (tx) => {
+    let pushContext: {
+      connectorIds: string[];
+      seekerName: string;
+      providerName: string;
+      passCode: string;
+    } | null = null;
+
+    const txResult = await this.db.$transaction(async (tx) => {
       // Prevent concurrent race conditions on daily unlock quota per user
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${seekerUserId}))`;
 
@@ -138,6 +146,7 @@ export class UnlockPassService {
 
       // Notify every intermediary in the connector chain
       if (match.connectorIds.length > 0) {
+        const seekerName = seeker?.displayName ?? "熟人好友";
         await tx.notification.createMany({
           data: match.connectorIds.map((connectorUserId) => ({
             userId: connectorUserId,
@@ -145,16 +154,39 @@ export class UnlockPassService {
             payload: {
               leadId: lead.id,
               passCode: lead.passCode,
-              seekerName: seeker?.displayName ?? "熟人好友",
+              seekerName,
               providerName: match.name,
               degree: match.degree,
             },
           })),
         });
+        pushContext = {
+          connectorIds: match.connectorIds,
+          seekerName,
+          providerName: match.name,
+          passCode: lead.passCode,
+        };
       }
 
       return { passCode: lead.passCode, reused: false };
     });
+
+    if (pushContext) {
+      const ctx = pushContext as {
+        connectorIds: string[];
+        seekerName: string;
+        providerName: string;
+        passCode: string;
+      };
+      void lineMessagingService
+        .pushTextToUsers(
+          ctx.connectorIds,
+          `【ReferMatch 熟人引薦通知】\n${ctx.seekerName} 透過你的推薦解鎖了「${ctx.providerName}」（憑證編號：${ctx.passCode}）。\n待對方完工給好評後，系統將自動發放感謝咖啡金點數給你！`
+        )
+        .catch(() => {});
+    }
+
+    return txResult;
   }
 
   async getPassByCode(
