@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Bell } from "lucide-react";
 import { auth } from "@/server/auth";
 import { prisma } from "@/server/db";
@@ -25,9 +26,13 @@ export default async function MainLayout({
     <>
       <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
         <Link href="/" className="flex items-center gap-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-700 text-sm font-bold text-white">
-            R
-          </span>
+          <Image
+            src="/icons/refermatch-icon-512.png"
+            alt="ReferMatch"
+            width={32}
+            height={32}
+            className="rounded-xl shadow-2xs"
+          />
           <div>
             <div className="text-sm font-bold leading-tight text-slate-900">
               ReferMatch

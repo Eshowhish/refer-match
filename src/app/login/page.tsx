@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Image from "next/image";
 import { auth, signIn } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { isDevAuthEnabled } from "@/lib/env";
@@ -44,9 +45,14 @@ export default async function LoginPage({
     <main className="flex flex-1 flex-col justify-between px-5 py-10">
       <div className="space-y-6">
         <div className="space-y-2 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-700 text-2xl font-bold text-white shadow-sm">
-            R
-          </div>
+          <Image
+            src="/icons/refermatch-icon-512.png"
+            alt="ReferMatch"
+            width={56}
+            height={56}
+            priority
+            className="mx-auto rounded-2xl shadow-sm"
+          />
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             ReferMatch
           </h1>
