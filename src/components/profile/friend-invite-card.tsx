@@ -8,9 +8,11 @@ import { buildShareUrl, shareFriendInviteViaLine } from "@/lib/liff-share";
 
 export function FriendInviteCard({
   userId,
+  displayName,
   friends,
 }: {
   userId: string;
+  displayName?: string;
   friends: FriendSummaryDTO[];
 }) {
   const [copied, setCopied] = useState(false);
@@ -28,7 +30,7 @@ export function FriendInviteCard({
   }
 
   function handleLineInvite() {
-    void shareFriendInviteViaLine({ userId });
+    void shareFriendInviteViaLine({ userId, displayName });
   }
 
   return (

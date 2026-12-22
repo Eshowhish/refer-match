@@ -2,9 +2,16 @@
 
 import liff from "@line/liff";
 
+let runtimeLiffId: string | null = null;
+
+export function setRuntimeLiffId(id: string | null) {
+  runtimeLiffId = id?.trim() || null;
+}
+
 export function getLiffId(): string | null {
-  const id = process.env.NEXT_PUBLIC_LIFF_ID?.trim();
-  return id ? id : null;
+  if (runtimeLiffId) return runtimeLiffId;
+  const envId = process.env.NEXT_PUBLIC_LIFF_ID?.trim();
+  return envId ? envId : null;
 }
 
 export function buildShareUrl(path: string): string {

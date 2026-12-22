@@ -64,7 +64,11 @@ export default async function ProfilePage() {
         </div>
       </div>
 
-      <FriendInviteCard userId={session.user.id} friends={friends} />
+      <FriendInviteCard
+        userId={session.user.id}
+        displayName={user?.displayName}
+        friends={friends}
+      />
 
       {unlockedPasses.length > 0 && (
         <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-5">

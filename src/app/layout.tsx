@@ -22,11 +22,15 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const session = await auth();
+  const liffId = process.env.NEXT_PUBLIC_LIFF_ID?.trim() || null;
 
   return (
     <html lang="zh-TW">
       <body className="min-h-dvh bg-slate-100 text-slate-900">
-        <LiffAutoLogin isAuthenticated={Boolean(session?.user?.id)} />
+        <LiffAutoLogin
+          isAuthenticated={Boolean(session?.user?.id)}
+          liffId={liffId}
+        />
         <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-slate-50 shadow-sm">
           {children}
         </div>

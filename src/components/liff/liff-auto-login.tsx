@@ -4,17 +4,23 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import liff from "@line/liff";
+import { setRuntimeLiffId } from "@/lib/liff-share";
 
 export function LiffAutoLogin({
   isAuthenticated,
+  liffId,
 }: {
   isAuthenticated: boolean;
+  liffId: string | null;
 }) {
   const router = useRouter();
   const attemptedRef = useRef(false);
 
+  // Sync runtime LIFF ID immediately during render so share buttons work on first tap
+  setRuntimeLiffId(liffId);
+
   useEffect(() => {
-    const liffId = process.env.NEXT_PUBLIC_LIFF_ID?.trim();
+    setRuntimeLiffId(liffId);
     if (!liffId || attemptedRef.current) return;
     attemptedRef.current = true;
 
@@ -53,7 +59,7 @@ export function LiffAutoLogin({
     return () => {
       cancelled = true;
     };
-  }, [isAuthenticated, router]);
+  }, [isAuthenticated, liffId, router]);
 
   return null;
 }
