@@ -15,7 +15,7 @@ if (process.env.AUTH_LINE_ID && process.env.AUTH_LINE_SECRET) {
       clientSecret: process.env.AUTH_LINE_SECRET,
       authorization: {
         params: {
-          scope: "profile openid",
+          scope: "openid profile",
         },
       },
       profile(profile) {

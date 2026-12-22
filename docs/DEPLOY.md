@@ -51,6 +51,7 @@ git push -u origin master
 ```env
 DATABASE_URL=${{Postgres.DATABASE_URL}}
 NEXT_PUBLIC_APP_URL=https://<你的正式網域>
+AUTH_URL=https://<你的正式網域>
 AUTH_SECRET=<用 openssl rand -base64 32 產生的隨機金鑰>
 AUTH_LINE_ID=<LINE Channel ID>
 AUTH_LINE_SECRET=<LINE Channel Secret>

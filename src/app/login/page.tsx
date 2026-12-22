@@ -16,11 +16,12 @@ const ROLE_HINTS: Record<string, string> = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ callbackUrl?: string }>;
+  searchParams: Promise<{ callbackUrl?: string; error?: string }>;
 }) {
   const session = await auth();
   const params = await searchParams;
   const callbackUrl = params.callbackUrl || "/";
+  const authError = params.error;
 
   if (session?.user?.id) {
     redirect(callbackUrl);
@@ -58,6 +59,11 @@ export default async function LoginPage({
           <h2 className="mb-3 text-sm font-semibold text-slate-800">
             快速登入
           </h2>
+          {authError && (
+            <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              登入失敗（{authError}），請稍後再試或檢查 LINE Login 授權設定。
+            </div>
+          )}
           {lineEnabled ? (
             <form
               action={async () => {
