@@ -3,29 +3,56 @@
 import { useState, useTransition } from "react";
 import { EndorsementTier } from "@prisma/client";
 import { SERVICE_AREA_GROUPS } from "@/lib/taxonomy";
-import { createProxyProviderAction } from "@/app/(main)/pocket/actions";
+import type { PocketListItemDTO } from "@/server/dto/provider.dto";
+import {
+  createProxyProviderAction,
+  updatePocketEntryAction,
+} from "@/app/(main)/pocket/actions";
 import { CategorySelector } from "@/components/ui/category-selector";
 import { cn } from "@/lib/utils";
 
+function detectInitialCity(areas: string[]): string {
+  const first = areas[0];
+  if (first) {
+    const matched = SERVICE_AREA_GROUPS.find((g) => first.startsWith(g.city));
+    if (matched) return matched.city;
+  }
+  return SERVICE_AREA_GROUPS[0].city;
+}
+
 export function ProxyProviderForm({
+  editItem,
   onSuccess,
 }: {
+  editItem?: PocketListItemDTO;
   onSuccess: (mergedExisting: boolean) => void;
   onCancel?: () => void;
 }) {
+  const isEditMode = Boolean(editItem);
+  const canEditProviderInfo =
+    !editItem ||
+    (editItem.provider.claimStatus === "UNCLAIMED" &&
+      editItem.provider.isCreatedByMe);
+
   const [isPending, startTransition] = useTransition();
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [lineContact, setLineContact] = useState("");
-  const [categories, setCategories] = useState<string[]>([]);
-  const [selectedCity, setSelectedCity] = useState<string>(
-    SERVICE_AREA_GROUPS[0].city
+  const [name, setName] = useState(editItem?.provider.name ?? "");
+  const [phone, setPhone] = useState(editItem?.provider.phone ?? "");
+  const [lineContact, setLineContact] = useState(
+    editItem?.provider.lineContact ?? ""
   );
-  const [serviceAreas, setServiceAreas] = useState<string[]>([]);
+  const [categories, setCategories] = useState<string[]>(
+    editItem?.provider.categories ?? []
+  );
+  const [selectedCity, setSelectedCity] = useState<string>(() =>
+    detectInitialCity(editItem?.provider.serviceAreas ?? [])
+  );
+  const [serviceAreas, setServiceAreas] = useState<string[]>(
+    editItem?.provider.serviceAreas ?? []
+  );
   const [tier, setTier] = useState<EndorsementTier>(
-    EndorsementTier.PERSONALLY_HIRED
+    editItem?.tier ?? EndorsementTier.PERSONALLY_HIRED
   );
-  const [comment, setComment] = useState("");
+  const [comment, setComment] = useState(editItem?.comment ?? "");
   const [error, setError] = useState<string | null>(null);
 
   const currentCityGroup =
@@ -45,6 +72,34 @@ export function ProxyProviderForm({
     setError(null);
 
     startTransition(async () => {
+      if (editItem) {
+        const res = await updatePocketEntryAction(
+          canEditProviderInfo
+            ? {
+                endorsementId: editItem.endorsementId,
+                name,
+                phone,
+                lineContact,
+                categories,
+                serviceAreas,
+                tier,
+                comment,
+              }
+            : {
+                endorsementId: editItem.endorsementId,
+                tier,
+                comment,
+              }
+        );
+
+        if (!res.ok) {
+          setError(res.error);
+          return;
+        }
+        onSuccess(false);
+        return;
+      }
+
       const res = await createProxyProviderAction({
         name,
         phone,
@@ -66,119 +121,131 @@ export function ProxyProviderForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Name */}
-      <div className="space-y-1">
-        <label className="block text-xs font-semibold text-slate-700">
-          師傅稱呼 / 招牌名稱 *
-        </label>
-        <input
-          type="text"
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder="例：陳師傅 - 竹北水電"
-          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-600"
-        />
-      </div>
-
-      {/* Categories */}
-      <div className="space-y-1.5">
-        <label className="block text-xs font-semibold text-slate-700">
-          服務分類（可複選或自訂）*
-        </label>
-        <CategorySelector value={categories} onChange={setCategories} />
-      </div>
-
-      {/* Service Areas */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          <label className="block text-xs font-semibold text-slate-700">
-            服務地區（可複選）*
-          </label>
-          <select
-            value={selectedCity}
-            onChange={(e) => setSelectedCity(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
-          >
-            {SERVICE_AREA_GROUPS.map((g) => (
-              <option key={g.city} value={g.city}>
-                {g.city}
-              </option>
-            ))}
-          </select>
+      {isEditMode && !canEditProviderInfo && (
+        <div className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-800">
+          {editItem?.provider.claimStatus === "CLAIMED"
+            ? "師傅已認領此名片，基本資料由師傅本人維護；你可以在下方修改推薦程度與評語。"
+            : "此名片由其他熟人建立，你可以在下方修改自己的推薦程度與評語。"}
         </div>
+      )}
 
-        <div className="flex flex-wrap gap-1.5">
-          {currentCityGroup.districts.map((district) => {
-            const fullArea = `${currentCityGroup.city}${district}`;
-            const active = serviceAreas.includes(fullArea);
-            return (
-              <button
-                key={fullArea}
-                type="button"
-                onClick={() => toggleArea(fullArea)}
-                className={cn(
-                  "rounded-full border px-2.5 py-1 text-xs transition",
-                  active
-                    ? "border-teal-700 bg-teal-50 font-semibold text-teal-800"
-                    : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                )}
-              >
-                {district}
-              </button>
-            );
-          })}
-        </div>
-
-        {serviceAreas.length > 0 && (
-          <div className="flex flex-wrap gap-1 pt-1">
-            {serviceAreas.map((area) => (
-              <span
-                key={area}
-                className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-800"
-              >
-                {area}
-                <button
-                  type="button"
-                  onClick={() => toggleArea(area)}
-                  className="text-teal-600 hover:text-teal-900"
-                  aria-label={`移除 ${area}`}
-                >
-                  ×
-                </button>
-              </span>
-            ))}
+      {canEditProviderInfo && (
+        <>
+          {/* Name */}
+          <div className="space-y-1">
+            <label className="block text-xs font-semibold text-slate-700">
+              師傅稱呼 / 招牌名稱 *
+            </label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="例：陳師傅 - 竹北水電"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-600"
+            />
           </div>
-        )}
-      </div>
 
-      {/* Contact */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="space-y-1">
-          <label className="block text-xs font-semibold text-slate-700">
-            聯絡電話
-          </label>
-          <input
-            type="tel"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="0912-345-678"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-600"
-          />
-        </div>
-        <div className="space-y-1">
-          <label className="block text-xs font-semibold text-slate-700">
-            LINE ID
-          </label>
-          <input
-            type="text"
-            value={lineContact}
-            onChange={(e) => setLineContact(e.target.value)}
-            placeholder="選填（與電話擇一）"
-            className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-600"
-          />
-        </div>
-      </div>
+          {/* Categories */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-slate-700">
+              服務分類（可複選或自訂）*
+            </label>
+            <CategorySelector value={categories} onChange={setCategories} />
+          </div>
+
+          {/* Service Areas */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold text-slate-700">
+                服務地區（可複選）*
+              </label>
+              <select
+                value={selectedCity}
+                onChange={(e) => setSelectedCity(e.target.value)}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-700"
+              >
+                {SERVICE_AREA_GROUPS.map((g) => (
+                  <option key={g.city} value={g.city}>
+                    {g.city}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {currentCityGroup.districts.map((district) => {
+                const fullArea = `${currentCityGroup.city}${district}`;
+                const active = serviceAreas.includes(fullArea);
+                return (
+                  <button
+                    key={fullArea}
+                    type="button"
+                    onClick={() => toggleArea(fullArea)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-1 text-xs transition",
+                      active
+                        ? "border-teal-700 bg-teal-50 font-semibold text-teal-800"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                    )}
+                  >
+                    {district}
+                  </button>
+                );
+              })}
+            </div>
+
+            {serviceAreas.length > 0 && (
+              <div className="flex flex-wrap gap-1 pt-1">
+                {serviceAreas.map((area) => (
+                  <span
+                    key={area}
+                    className="inline-flex items-center gap-1 rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-medium text-teal-800"
+                  >
+                    {area}
+                    <button
+                      type="button"
+                      onClick={() => toggleArea(area)}
+                      className="text-teal-600 hover:text-teal-900"
+                      aria-label={`移除 ${area}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Contact */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-slate-700">
+                聯絡電話
+              </label>
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="0912-345-678"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-600"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="block text-xs font-semibold text-slate-700">
+                LINE ID
+              </label>
+              <input
+                type="text"
+                value={lineContact}
+                onChange={(e) => setLineContact(e.target.value)}
+                placeholder="選填（與電話擇一）"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-600"
+              />
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Tier */}
       <div className="space-y-1.5">
@@ -230,7 +297,7 @@ export function ProxyProviderForm({
           value={comment}
           onChange={(e) => setComment(e.target.value)}
           placeholder="例：修漏水很細心、報價透明不亂加價"
-          className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-teal-600"
+          className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-600"
         />
       </div>
 
@@ -243,9 +310,13 @@ export function ProxyProviderForm({
       <button
         type="submit"
         disabled={isPending}
-        className="w-full rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
+        className="min-h-12 w-full rounded-xl bg-teal-700 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:opacity-60"
       >
-        {isPending ? "儲存中..." : "加入我的口袋名單"}
+        {isPending
+          ? "儲存中..."
+          : isEditMode
+            ? "儲存變更"
+            : "加入我的口袋名單"}
       </button>
     </form>
   );

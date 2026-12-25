@@ -8,6 +8,7 @@ import type {
   CreateProxyProviderInput,
   UpdateClaimedProviderInput,
   UpdateEndorsementInput,
+  UpdatePocketEntryInput,
 } from "@/lib/validators/provider";
 
 export type ActionResult<T = undefined> =
@@ -62,6 +63,26 @@ export async function updateEndorsementAction(
   try {
     await providerService.updateEndorsement(session.user.id, input);
     revalidatePath("/pocket");
+    revalidatePath("/experts");
+    return { ok: true, data: null };
+  } catch (err) {
+    return { ok: false, error: formatActionError(err) };
+  }
+}
+
+export async function updatePocketEntryAction(
+  input: UpdatePocketEntryInput
+): Promise<ActionResult<null>> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return { ok: false, error: "請先登入" };
+  }
+
+  try {
+    await providerService.updatePocketEntry(session.user.id, input);
+    revalidatePath("/pocket");
+    revalidatePath("/experts");
+    revalidatePath("/");
     return { ok: true, data: null };
   } catch (err) {
     return { ok: false, error: formatActionError(err) };
@@ -120,6 +141,7 @@ export async function updateClaimedProviderAction(
     await providerService.updateClaimedProvider(session.user.id, input);
     revalidatePath("/profile");
     revalidatePath("/pocket");
+    revalidatePath("/experts");
     return { ok: true, data: null };
   } catch (err) {
     return { ok: false, error: formatActionError(err) };

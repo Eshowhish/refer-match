@@ -173,5 +173,55 @@ describe("M2 Pocket List & Proxy Provider Claim Flow", () => {
     });
     expect(edited.name).toBe("李師傅家電維修工作室");
     expect(edited.categories).toHaveLength(2);
+
+    // Once CLAIMED, original creator cannot overwrite provider fields via updatePocketEntry
+    await expect(
+      service.updatePocketEntry("user_hua", {
+        endorsementId: created.endorsementId,
+        name: "嘗試竄改已認領師傅",
+        tier: EndorsementTier.PERSONALLY_HIRED,
+        comment: "修冰箱速度快又專業",
+      })
+    ).rejects.toThrow(DomainError);
+  });
+
+  it("allows creator of an UNCLAIMED proxy provider to edit all provider fields and endorsement", async () => {
+    const created = await service.createProxyProvider("user_ming", {
+      name: "周師傅 - 舊名稱",
+      phone: "0910-888-111",
+      lineContact: "",
+      categories: ["plumbing_electrical"],
+      serviceAreas: ["新竹縣竹北市"],
+      tier: EndorsementTier.ACQUAINTANCE_ONLY,
+      comment: "一開始只有聽說不錯",
+    });
+    createdProviderIds.push(created.provider.id);
+
+    await service.updatePocketEntry("user_ming", {
+      endorsementId: created.endorsementId,
+      name: "周師傅 - 竹北水電冷氣",
+      phone: "0910-888-222",
+      lineContact: "chou_pro",
+      categories: ["plumbing_electrical", "弱電拉線"],
+      serviceAreas: ["新竹縣竹北市", "新竹市東區"],
+      tier: EndorsementTier.PERSONALLY_HIRED,
+      comment: "親自找他拉網路線跟修水龍頭，技術一流！",
+    });
+
+    const list = await service.listPocketList("user_ming");
+    const updated = list.find((i) => i.endorsementId === created.endorsementId);
+    expect(updated?.provider.name).toBe("周師傅 - 竹北水電冷氣");
+    expect(updated?.provider.phone).toBe("0910-888-222");
+    expect(updated?.provider.lineContact).toBe("chou_pro");
+    expect(updated?.provider.categories).toEqual([
+      "plumbing_electrical",
+      "弱電拉線",
+    ]);
+    expect(updated?.provider.serviceAreas).toEqual([
+      "新竹縣竹北市",
+      "新竹市東區",
+    ]);
+    expect(updated?.tier).toBe(EndorsementTier.PERSONALLY_HIRED);
+    expect(updated?.comment).toContain("技術一流");
   });
 });

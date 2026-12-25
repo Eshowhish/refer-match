@@ -17,7 +17,6 @@ import { getCategoryLabel } from "@/lib/taxonomy";
 import {
   generateClaimLinkAction,
   removeFromPocketListAction,
-  updateEndorsementAction,
 } from "@/app/(main)/pocket/actions";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Toast, type ToastState } from "@/components/ui/toast";
@@ -30,41 +29,17 @@ export function PocketListClient({
   initialItems: PocketListItemDTO[];
 }) {
   const [showCreateSheet, setShowCreateSheet] = useState(false);
+  const [editingItem, setEditingItem] = useState<PocketListItemDTO | null>(
+    null
+  );
   const [pendingDelete, setPendingDelete] = useState<{
     endorsementId: string;
     providerName: string;
   } | null>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [editTier, setEditTier] = useState<EndorsementTier>(
-    EndorsementTier.PERSONALLY_HIRED
-  );
-  const [editComment, setEditComment] = useState("");
   const [claimLinks, setClaimLinks] = useState<Record<string, string>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [isPending, startTransition] = useTransition();
-
-  function startEdit(item: PocketListItemDTO) {
-    setEditingId(item.endorsementId);
-    setEditTier(item.tier);
-    setEditComment(item.comment);
-  }
-
-  function handleSaveEdit(endorsementId: string) {
-    startTransition(async () => {
-      const res = await updateEndorsementAction({
-        endorsementId,
-        tier: editTier,
-        comment: editComment,
-      });
-      if (!res.ok) {
-        setToast({ message: res.error, variant: "error" });
-        return;
-      }
-      setEditingId(null);
-      setToast({ message: "已更新推薦內容" });
-    });
-  }
 
   function handleConfirmRemove() {
     if (!pendingDelete) return;
@@ -104,7 +79,7 @@ export function PocketListClient({
     <div className="space-y-4">
       <Toast toast={toast} onClear={() => setToast(null)} />
 
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div>
           <h1 className="text-lg font-bold text-slate-900">我的口袋名單</h1>
           <p className="text-xs text-slate-500">
@@ -114,7 +89,7 @@ export function PocketListClient({
         <button
           type="button"
           onClick={() => setShowCreateSheet(true)}
-          className="inline-flex items-center gap-1 rounded-xl bg-teal-700 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-800"
+          className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-800 active:scale-95"
         >
           <Plus className="h-4 w-4" />
           新增師傅
@@ -140,6 +115,25 @@ export function PocketListClient({
         />
       </BottomSheet>
 
+      {/* Full Edit Provider & Endorsement Bottom Sheet */}
+      <BottomSheet
+        open={Boolean(editingItem)}
+        title="編輯師傅資訊與推薦"
+        onClose={() => setEditingItem(null)}
+      >
+        {editingItem && (
+          <ProxyProviderForm
+            key={editingItem.endorsementId}
+            editItem={editingItem}
+            onSuccess={() => {
+              setEditingItem(null);
+              setToast({ message: "已更新師傅資訊與推薦內容" });
+            }}
+            onCancel={() => setEditingItem(null)}
+          />
+        )}
+      </BottomSheet>
+
       {/* Delete Confirmation Bottom Sheet */}
       <BottomSheet
         open={Boolean(pendingDelete)}
@@ -155,7 +149,7 @@ export function PocketListClient({
             <button
               type="button"
               onClick={() => setPendingDelete(null)}
-              className="flex-1 rounded-xl border border-slate-200 py-2.5 text-xs font-semibold text-slate-700"
+              className="min-h-11 flex-1 rounded-xl border border-slate-200 py-2.5 text-xs font-semibold text-slate-700"
             >
               取消
             </button>
@@ -163,7 +157,7 @@ export function PocketListClient({
               type="button"
               disabled={isPending}
               onClick={handleConfirmRemove}
-              className="flex-1 rounded-xl bg-rose-600 py-2.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
+              className="min-h-11 flex-1 rounded-xl bg-rose-600 py-2.5 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
             >
               {isPending ? "移除中..." : "確認移除"}
             </button>
@@ -182,7 +176,7 @@ export function PocketListClient({
           <button
             type="button"
             onClick={() => setShowCreateSheet(true)}
-            className="mt-4 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white"
+            className="mt-4 min-h-11 rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white"
           >
             立即新增第一位師傅
           </button>
@@ -190,7 +184,6 @@ export function PocketListClient({
       ) : (
         <div className="space-y-3">
           {initialItems.map((item) => {
-            const isEditing = editingId === item.endorsementId;
             const claimPath = claimLinks[item.provider.id];
 
             return (
@@ -232,12 +225,12 @@ export function PocketListClient({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center">
                     <button
                       type="button"
-                      onClick={() => startEdit(item)}
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                      aria-label="編輯推薦"
+                      onClick={() => setEditingItem(item)}
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 active:scale-95"
+                      aria-label="編輯師傅與推薦"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
@@ -250,7 +243,7 @@ export function PocketListClient({
                           providerName: item.provider.name,
                         })
                       }
-                      className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                      className="flex h-10 w-10 items-center justify-center rounded-full text-slate-400 transition hover:bg-red-50 hover:text-red-600 active:scale-95"
                       aria-label="移除"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -259,11 +252,11 @@ export function PocketListClient({
                 </div>
 
                 {/* Categories & Areas */}
-                <div className="mt-2.5 flex flex-wrap gap-1">
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {item.provider.categories.map((cat) => (
                     <span
                       key={cat}
-                      className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                      className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700"
                     >
                       {getCategoryLabel(cat)}
                     </span>
@@ -271,7 +264,7 @@ export function PocketListClient({
                   {item.provider.serviceAreas.map((area) => (
                     <span
                       key={area}
-                      className="rounded-md border border-slate-200 px-2 py-0.5 text-[11px] text-slate-600"
+                      className="rounded-md border border-slate-200 px-2 py-0.5 text-xs text-slate-600"
                     >
                       {area}
                     </span>
@@ -294,66 +287,10 @@ export function PocketListClient({
                   )}
                 </div>
 
-                {/* Comment or inline editor */}
-                {isEditing ? (
-                  <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3">
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setEditTier(EndorsementTier.PERSONALLY_HIRED)
-                        }
-                        className={`flex-1 rounded-lg border py-1.5 text-xs font-medium ${
-                          editTier === EndorsementTier.PERSONALLY_HIRED
-                            ? "border-teal-700 bg-teal-50 text-teal-800"
-                            : "border-slate-200 bg-white text-slate-600"
-                        }`}
-                      >
-                        親自雇用過
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setEditTier(EndorsementTier.ACQUAINTANCE_ONLY)
-                        }
-                        className={`flex-1 rounded-lg border py-1.5 text-xs font-medium ${
-                          editTier === EndorsementTier.ACQUAINTANCE_ONLY
-                            ? "border-teal-700 bg-teal-50 text-teal-800"
-                            : "border-slate-200 bg-white text-slate-600"
-                        }`}
-                      >
-                        認識但未雇用
-                      </button>
-                    </div>
-                    <textarea
-                      rows={2}
-                      value={editComment}
-                      onChange={(e) => setEditComment(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white p-2 text-xs outline-none focus:border-teal-600"
-                    />
-                    <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setEditingId(null)}
-                        className="rounded-lg px-3 py-1.5 text-xs text-slate-600"
-                      >
-                        取消
-                      </button>
-                      <button
-                        type="button"
-                        disabled={isPending}
-                        onClick={() => handleSaveEdit(item.endorsementId)}
-                        className="rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white"
-                      >
-                        儲存變更
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="mt-2.5 rounded-xl bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-700">
-                    「{item.comment}」
-                  </p>
-                )}
+                {/* Endorsement comment */}
+                <p className="mt-2.5 rounded-xl bg-slate-50 px-3 py-2 text-sm leading-relaxed text-slate-700">
+                  「{item.comment}」
+                </p>
 
                 {/* 1-Click Claim Link Generator for UNCLAIMED providers */}
                 {item.provider.claimStatus === "UNCLAIMED" && (

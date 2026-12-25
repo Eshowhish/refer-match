@@ -10,10 +10,12 @@ import {
   createProxyProviderSchema,
   updateClaimedProviderSchema,
   updateEndorsementSchema,
+  updatePocketEntrySchema,
   upsertSelfExpertSchema,
   type CreateProxyProviderInput,
   type UpdateClaimedProviderInput,
   type UpdateEndorsementInput,
+  type UpdatePocketEntryInput,
   type UpsertSelfExpertInput,
 } from "@/lib/validators/provider";
 
@@ -250,6 +252,81 @@ export class ProviderService {
         tier: input.tier,
         comment: input.comment,
       },
+    });
+  }
+
+  async updatePocketEntry(
+    userId: string,
+    rawInput: UpdatePocketEntryInput
+  ): Promise<void> {
+    const input = updatePocketEntrySchema.parse(rawInput);
+
+    const existing = await this.db.endorsement.findUnique({
+      where: { id: input.endorsementId },
+      select: {
+        id: true,
+        referrerUserId: true,
+        providerId: true,
+        provider: {
+          select: {
+            claimStatus: true,
+            createdByUserId: true,
+          },
+        },
+      },
+    });
+
+    if (!existing || existing.referrerUserId !== userId) {
+      throw new DomainError("FORBIDDEN", "找不到或無權限修改此推薦紀錄");
+    }
+
+    const wantsProviderUpdate =
+      input.name !== undefined ||
+      input.phone !== undefined ||
+      input.lineContact !== undefined ||
+      input.categories !== undefined ||
+      input.serviceAreas !== undefined;
+
+    const canEditProvider =
+      existing.provider.claimStatus === ClaimStatus.UNCLAIMED &&
+      existing.provider.createdByUserId === userId;
+
+    if (wantsProviderUpdate && !canEditProvider) {
+      throw new DomainError(
+        "FORBIDDEN",
+        existing.provider.claimStatus === ClaimStatus.CLAIMED
+          ? "師傅已認領名片，基本資料由師傅本人維護，僅可修改推薦評語"
+          : "此名片由其他熟人建立，僅可修改你的推薦評語"
+      );
+    }
+
+    await this.db.$transaction(async (tx) => {
+      await tx.endorsement.update({
+        where: { id: input.endorsementId },
+        data: {
+          tier: input.tier,
+          comment: input.comment,
+        },
+      });
+
+      if (wantsProviderUpdate && canEditProvider) {
+        await tx.providerProfile.update({
+          where: { id: existing.providerId },
+          data: {
+            ...(input.name !== undefined ? { name: input.name } : {}),
+            ...(input.phone !== undefined ? { phone: input.phone || null } : {}),
+            ...(input.lineContact !== undefined
+              ? { lineContact: input.lineContact || null }
+              : {}),
+            ...(input.categories !== undefined
+              ? { categories: input.categories }
+              : {}),
+            ...(input.serviceAreas !== undefined
+              ? { serviceAreas: input.serviceAreas }
+              : {}),
+          },
+        });
+      }
     });
   }
 
