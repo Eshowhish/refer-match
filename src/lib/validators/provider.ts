@@ -77,3 +77,21 @@ export const updateClaimedProviderSchema = z
 export type CreateProxyProviderInput = z.infer<typeof createProxyProviderSchema>;
 export type UpdateEndorsementInput = z.infer<typeof updateEndorsementSchema>;
 export type UpdateClaimedProviderInput = z.infer<typeof updateClaimedProviderSchema>;
+
+export const upsertSelfExpertSchema = z
+  .object({
+    name: z.string().trim().max(50, "名稱最多 50 字").optional().default(""),
+    phone: z.string().trim().max(30).optional().default(""),
+    lineContact: z.string().trim().max(60).optional().default(""),
+    categories: categoriesFieldSchema,
+    serviceAreas: z
+      .array(z.string())
+      .min(1, "請至少選擇 1 個服務地區")
+      .refine((arr) => arr.every(isValidServiceArea), "包含無效的服務地區"),
+  })
+  .refine((data) => Boolean(data.phone || data.lineContact), {
+    message: "電話與 LINE ID 請至少填寫一項，方便熟人聯絡",
+    path: ["phone"],
+  });
+
+export type UpsertSelfExpertInput = z.infer<typeof upsertSelfExpertSchema>;

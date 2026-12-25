@@ -36,3 +36,17 @@ export interface PublicRequestCardDTO {
   } | null;
   isOwner: boolean;
 }
+
+export interface NetworkJobDTO {
+  id: string;
+  shareToken: string;
+  category: string;
+  serviceArea: string;
+  description: string;
+  status: ReferralRequestStatus;
+  createdAt: string;
+  seekerId: string;
+  seekerName: string;
+  degree: 1 | 2;
+  viaFriendName: string | null;
+}

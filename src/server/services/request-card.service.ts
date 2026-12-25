@@ -11,6 +11,7 @@ import { prisma as defaultPrisma } from "@/server/db";
 import { DomainError } from "@/server/services/provider.service";
 import { lineMessagingService } from "@/server/services/line-messaging.service";
 import type {
+  NetworkJobDTO,
   PublicRequestCardDTO,
   RequestCardDTO,
 } from "@/server/dto/request-card.dto";
@@ -18,9 +19,11 @@ import {
   createRequestCardSchema,
   recommendExistingForRequestSchema,
   recommendNewForRequestSchema,
+  selfPitchForRequestSchema,
   type CreateRequestCardInput,
   type RecommendExistingForRequestInput,
   type RecommendNewForRequestInput,
+  type SelfPitchForRequestInput,
 } from "@/lib/validators/request-card";
 
 async function upsertBidirectionalEdge(
@@ -410,6 +413,243 @@ export class RequestCardService {
 
       return { providerId: endorsement.provider.id, degreeCreated };
     });
+  }
+
+  /**
+   * Lists open/matched jobs posted by 1st- and 2nd-degree friends for the "找案子" feed.
+   */
+  async listNetworkJobs(
+    viewerUserId: string,
+    limit = 30
+  ): Promise<NetworkJobDTO[]> {
+    interface RawJobRow {
+      id: string;
+      shareToken: string;
+      category: string;
+      serviceArea: string;
+      description: string;
+      status: ReferralRequestStatus;
+      createdAt: Date;
+      seekerId: string;
+      seekerName: string;
+      degree: number;
+      viaFriendName: string | null;
+    }
+
+    const rows = await this.db.$queryRaw<RawJobRow[]>(Prisma.sql`
+      WITH
+        deg1_peers AS (
+          SELECT
+            f1."friendId" AS "peerId",
+            1::int AS degree,
+            NULL::text AS "viaFriendName"
+          FROM "Friendship" f1
+          WHERE f1."userId" = ${viewerUserId}
+        ),
+        deg2_peers AS (
+          SELECT
+            f2."friendId" AS "peerId",
+            2::int AS degree,
+            u1."displayName" AS "viaFriendName"
+          FROM "Friendship" f1
+          INNER JOIN "Friendship" f2 ON f2."userId" = f1."friendId"
+          INNER JOIN "User" u1 ON u1."id" = f1."friendId"
+          WHERE f1."userId" = ${viewerUserId}
+            AND f2."friendId" <> ${viewerUserId}
+            AND NOT EXISTS (
+              SELECT 1 FROM "Friendship" fx
+              WHERE fx."userId" = ${viewerUserId} AND fx."friendId" = f2."friendId"
+            )
+        ),
+        all_peers AS (
+          SELECT * FROM deg1_peers
+          UNION ALL
+          SELECT * FROM deg2_peers
+        ),
+        dedup_peers AS (
+          SELECT
+            ap.*,
+            ROW_NUMBER() OVER (PARTITION BY ap."peerId" ORDER BY ap.degree ASC) AS rn
+          FROM all_peers ap
+        )
+      SELECT
+        r."id",
+        r."shareToken",
+        r."category",
+        r."serviceArea",
+        r."description",
+        r."status"::text AS "status",
+        r."createdAt",
+        u."id" AS "seekerId",
+        u."displayName" AS "seekerName",
+        dp.degree,
+        dp."viaFriendName"
+      FROM dedup_peers dp
+      INNER JOIN "ReferralRequest" r ON r."seekerUserId" = dp."peerId"
+      INNER JOIN "User" u ON u."id" = r."seekerUserId"
+      WHERE dp.rn = 1
+        AND r."status" IN ('OPEN', 'MATCHED')
+      ORDER BY dp.degree ASC, r."createdAt" DESC
+      LIMIT ${limit}
+    `);
+
+    return rows.map((row) => ({
+      id: row.id,
+      shareToken: row.shareToken,
+      category: row.category,
+      serviceArea: row.serviceArea,
+      description: row.description,
+      status: row.status,
+      createdAt:
+        row.createdAt instanceof Date
+          ? row.createdAt.toISOString()
+          : String(row.createdAt),
+      seekerId: row.seekerId,
+      seekerName: row.seekerName,
+      degree: row.degree === 1 ? 1 : 2,
+      viaFriendName: row.viaFriendName ?? null,
+    }));
+  }
+
+  /**
+   * Lets a user self-pitch ("毛遂自薦") on a network job using their own expert profile.
+   */
+  async selfPitchForRequest(
+    expertUserId: string,
+    rawInput: SelfPitchForRequestInput
+  ): Promise<{ providerId: string }> {
+    const input = selfPitchForRequestSchema.parse(rawInput);
+
+    let pushInfo: {
+      seekerUserId: string;
+      expertName: string;
+      pitch: string;
+    } | null = null;
+
+    const result = await this.db.$transaction(async (tx) => {
+      const request = await tx.referralRequest.findUnique({
+        where: { shareToken: input.shareToken },
+        select: {
+          id: true,
+          seekerUserId: true,
+          category: true,
+          serviceArea: true,
+          status: true,
+        },
+      });
+
+      if (!request) {
+        throw new DomainError("NOT_FOUND", "找不到此需求案子");
+      }
+      if (request.status === ReferralRequestStatus.CLOSED) {
+        throw new DomainError("CLOSED", "此需求案子已結案");
+      }
+      if (request.seekerUserId === expertUserId) {
+        throw new DomainError("SELF_PITCH", "無法對自己發出的需求毛遂自薦");
+      }
+
+      const expertUser = await tx.user.findUniqueOrThrow({
+        where: { id: expertUserId },
+        select: { displayName: true },
+      });
+
+      const existingProfile = await tx.providerProfile.findUnique({
+        where: { claimedByUserId: expertUserId },
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          lineContact: true,
+          categories: true,
+          serviceAreas: true,
+        },
+      });
+
+      const phone = input.phone || existingProfile?.phone || "";
+      const lineContact = input.lineContact || existingProfile?.lineContact || "";
+      if (!phone && !lineContact) {
+        throw new DomainError(
+          "CONTACT_REQUIRED",
+          "請先填寫電話或 LINE ID，方便案主聯絡你"
+        );
+      }
+
+      const mergedCategories = Array.from(
+        new Set([...(existingProfile?.categories ?? []), request.category])
+      );
+      const mergedAreas = Array.from(
+        new Set([...(existingProfile?.serviceAreas ?? []), request.serviceArea])
+      );
+
+      const provider = existingProfile
+        ? await tx.providerProfile.update({
+            where: { id: existingProfile.id },
+            data: {
+              phone: phone || null,
+              lineContact: lineContact || null,
+              categories: mergedCategories,
+              serviceAreas: mergedAreas,
+            },
+            select: { id: true, name: true },
+          })
+        : await tx.providerProfile.create({
+            data: {
+              name: expertUser.displayName,
+              phone: phone || null,
+              lineContact: lineContact || null,
+              categories: mergedCategories,
+              serviceAreas: mergedAreas,
+              claimStatus: ClaimStatus.CLAIMED,
+              claimedByUserId: expertUserId,
+              createdByUserId: expertUserId,
+            },
+            select: { id: true, name: true },
+          });
+
+      if (request.status === ReferralRequestStatus.OPEN) {
+        await tx.referralRequest.update({
+          where: { id: request.id },
+          data: { status: ReferralRequestStatus.MATCHED },
+        });
+      }
+
+      await tx.notification.create({
+        data: {
+          userId: request.seekerUserId,
+          type: NotificationType.REQUEST_RECOMMENDED,
+          payload: {
+            requestId: request.id,
+            providerId: provider.id,
+            providerName: provider.name,
+            recommenderName: `${expertUser.displayName}（毛遂自薦：${input.pitch}）`,
+          },
+        },
+      });
+
+      pushInfo = {
+        seekerUserId: request.seekerUserId,
+        expertName: expertUser.displayName,
+        pitch: input.pitch,
+      };
+
+      return { providerId: provider.id };
+    });
+
+    if (pushInfo) {
+      const info = pushInfo as {
+        seekerUserId: string;
+        expertName: string;
+        pitch: string;
+      };
+      void lineMessagingService
+        .pushTextToUsers(
+          [info.seekerUserId],
+          `【ReferMatch 毛遂自薦】\n熟人 ${info.expertName} 表示可以協助你的需求：「${info.pitch}」，快打開 ReferMatch 查看聯絡方式！`
+        )
+        .catch(() => {});
+    }
+
+    return result;
   }
 
   private async connectChainEdges(

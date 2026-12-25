@@ -4,7 +4,7 @@ import { Bell } from "lucide-react";
 import { auth } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { notificationService } from "@/server/services/notification.service";
-import { MobileBottomNav } from "@/components/mobile-bottom-nav";
+import { Avatar } from "@/components/ui/avatar";
 
 export default async function MainLayout({
   children,
@@ -16,7 +16,7 @@ export default async function MainLayout({
     ? await Promise.all([
         prisma.user.findUnique({
           where: { id: session.user.id },
-          select: { displayName: true, pointsBalance: true },
+          select: { displayName: true },
         }),
         notificationService.getUnreadCount(session.user.id),
       ])
@@ -24,44 +24,40 @@ export default async function MainLayout({
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur">
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b border-slate-100 bg-white/90 px-4 py-3 backdrop-blur">
         <Link href="/" className="flex items-center gap-2">
           <Image
             src="/icons/refermatch-icon-512.png"
             alt="ReferMatch"
-            width={32}
-            height={32}
-            className="rounded-xl shadow-2xs"
+            width={30}
+            height={30}
+            className="rounded-lg"
           />
-          <div>
-            <div className="text-sm font-bold leading-tight text-slate-900">
-              ReferMatch
-            </div>
-            <div className="text-[11px] text-slate-500">熟人推薦技能媒合</div>
-          </div>
+          <span className="text-sm font-bold tracking-tight text-slate-900">
+            ReferMatch
+          </span>
         </Link>
 
         {currentUser ? (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <Link
               href="/notifications"
-              aria-label="站內通知"
-              className="relative rounded-full p-2 text-slate-600 hover:bg-slate-100"
+              aria-label="通知"
+              className="relative rounded-full p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute top-1 right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
-                  {unreadCount > 9 ? "9+" : unreadCount}
-                </span>
+                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500" />
               )}
             </Link>
             <Link
               href="/profile"
-              className="flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-medium text-teal-800"
+              aria-label="個人檔案"
+              className="flex items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-0.5 transition hover:bg-slate-100"
             >
-              <span>{currentUser.displayName}</span>
-              <span className="text-teal-600">
-                · {currentUser.pointsBalance} 點
+              <Avatar name={currentUser.displayName} size="sm" />
+              <span className="max-w-20 truncate text-xs font-medium text-slate-700">
+                {currentUser.displayName}
               </span>
             </Link>
           </div>
@@ -75,9 +71,7 @@ export default async function MainLayout({
         )}
       </header>
 
-      <main className="flex-1 px-4 py-5">{children}</main>
-
-      <MobileBottomNav />
+      <main className="flex flex-1 flex-col px-4 py-5">{children}</main>
     </>
   );
 }

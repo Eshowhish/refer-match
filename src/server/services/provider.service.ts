@@ -10,9 +10,11 @@ import {
   createProxyProviderSchema,
   updateClaimedProviderSchema,
   updateEndorsementSchema,
+  upsertSelfExpertSchema,
   type CreateProxyProviderInput,
   type UpdateClaimedProviderInput,
   type UpdateEndorsementInput,
+  type UpsertSelfExpertInput,
 } from "@/lib/validators/provider";
 
 const CLAIM_TOKEN_TTL_DAYS = 14;
@@ -508,6 +510,56 @@ export class ProviderService {
       data: {
         claimStatus: ClaimStatus.UNCLAIMED,
         claimedByUserId: null,
+      },
+    });
+  }
+
+  /**
+   * Lets any user publish or update their own "Self-Expert" profile
+   * so 1st/2nd-degree friends can discover them in 找專家 and they can self-pitch on 找案子.
+   */
+  async upsertSelfExpertProfile(
+    userId: string,
+    rawInput: UpsertSelfExpertInput
+  ): Promise<ClaimedProviderProfileDTO> {
+    const input = upsertSelfExpertSchema.parse(rawInput);
+
+    const user = await this.db.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { displayName: true },
+    });
+
+    const displayName = input.name.trim() || user.displayName;
+
+    return this.db.providerProfile.upsert({
+      where: { claimedByUserId: userId },
+      update: {
+        name: displayName,
+        phone: input.phone || null,
+        lineContact: input.lineContact || null,
+        categories: input.categories,
+        serviceAreas: input.serviceAreas,
+        claimStatus: ClaimStatus.CLAIMED,
+      },
+      create: {
+        name: displayName,
+        phone: input.phone || null,
+        lineContact: input.lineContact || null,
+        categories: input.categories,
+        serviceAreas: input.serviceAreas,
+        claimStatus: ClaimStatus.CLAIMED,
+        claimedByUserId: userId,
+        createdByUserId: userId,
+      },
+      select: {
+        id: true,
+        name: true,
+        phone: true,
+        lineContact: true,
+        categories: true,
+        serviceAreas: true,
+        claimStatus: true,
+        status: true,
       },
     });
   }

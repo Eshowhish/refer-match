@@ -57,3 +57,18 @@ export type RecommendExistingForRequestInput = z.infer<
 export type RecommendNewForRequestInput = z.infer<
   typeof recommendNewForRequestSchema
 >;
+
+export const selfPitchForRequestSchema = z.object({
+  shareToken: z.string().min(1),
+  pitch: z
+    .string()
+    .trim()
+    .min(4, "請簡短說明你的專長或可配合時間（至少 4 字）")
+    .max(200, "自薦說明最多 200 字"),
+  phone: z.string().trim().max(30).optional().default(""),
+  lineContact: z.string().trim().max(60).optional().default(""),
+});
+
+export type SelfPitchForRequestInput = z.infer<
+  typeof selfPitchForRequestSchema
+>;

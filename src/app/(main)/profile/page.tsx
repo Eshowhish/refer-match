@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ArrowLeft, BookmarkCheck, ChevronRight } from "lucide-react";
 import { auth, signOut } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { providerService } from "@/server/services/provider.service";
@@ -9,6 +10,7 @@ import { feedbackLedgerService } from "@/server/services/feedback-ledger.service
 import { FriendInviteCard } from "@/components/profile/friend-invite-card";
 import { RegionEditor } from "@/components/profile/region-editor";
 import { ClaimedProviderCard } from "@/components/profile/claimed-provider-card";
+import { SelfExpertSetupCard } from "@/components/profile/self-expert-card";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +18,7 @@ export default async function ProfilePage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login?callbackUrl=/profile");
 
-  const [user, claimedProvider, friends, unlockedPasses, ledgerItems] =
+  const [user, claimedProvider, friends, unlockedPasses, ledgerItems, pocketCount] =
     await Promise.all([
       prisma.user.findUnique({
         where: { id: session.user.id },
@@ -24,74 +26,111 @@ export default async function ProfilePage() {
           displayName: true,
           region: true,
           pointsBalance: true,
-          email: true,
         },
       }),
       providerService.getClaimedProvider(session.user.id),
       friendshipService.listFriends(session.user.id),
       unlockPassService.listMyUnlockedPasses(session.user.id),
       feedbackLedgerService.listRewardLedger(session.user.id),
+      prisma.endorsement.count({ where: { referrerUserId: session.user.id } }),
     ]);
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5">
-        <div className="text-xs text-slate-500">個人檔案</div>
-        <h1 className="mt-1 text-lg font-bold text-slate-900">
-          {user?.displayName ?? "用戶"}
-        </h1>
-        <RegionEditor initialRegion={user?.region ?? null} />
-        <div className="mt-4 rounded-xl bg-amber-50 p-3.5">
-          <div className="text-xs text-amber-800">感謝咖啡金點數餘額</div>
-          <div className="mt-0.5 text-2xl font-bold text-amber-700">
-            {user?.pointsBalance ?? 0} 點
-          </div>
-          {ledgerItems.length > 0 && (
-            <ul className="mt-3 divide-y divide-amber-200/60 border-t border-amber-200/60 pt-2">
-              {ledgerItems.slice(0, 5).map((entry) => (
-                <li
-                  key={entry.id}
-                  className="flex items-start justify-between gap-2 py-1.5 text-[11px]"
-                >
-                  <span className="text-amber-900/90">{entry.reason}</span>
-                  <span className="shrink-0 font-bold text-amber-800">
-                    +{entry.pointsDelta}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+      <div className="flex items-center gap-2">
+        <Link
+          href="/"
+          aria-label="返回首頁"
+          className="rounded-full p-1.5 text-slate-500 hover:bg-slate-200/60"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
+        <h1 className="text-lg font-bold text-slate-900">我的</h1>
       </div>
 
+      {/* User Summary */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-lg font-bold text-slate-900">
+              {user?.displayName ?? "用戶"}
+            </div>
+            <RegionEditor initialRegion={user?.region ?? null} />
+          </div>
+          <div className="rounded-xl bg-amber-50 px-3 py-2 text-right">
+            <div className="text-[10px] font-medium text-amber-800">咖啡點</div>
+            <div className="text-base font-bold text-amber-700">
+              {user?.pointsBalance ?? 0}
+            </div>
+          </div>
+        </div>
+
+        {ledgerItems.length > 0 && (
+          <ul className="mt-3 divide-y divide-slate-100 border-t border-slate-100 pt-2">
+            {ledgerItems.slice(0, 3).map((entry) => (
+              <li
+                key={entry.id}
+                className="flex items-center justify-between gap-2 py-1.5 text-[11px] text-slate-600"
+              >
+                <span className="truncate">{entry.reason}</span>
+                <span className="shrink-0 font-bold text-amber-700">
+                  +{entry.pointsDelta}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Self-Expert Profile */}
+      {claimedProvider ? (
+        <ClaimedProviderCard provider={claimedProvider} />
+      ) : (
+        <SelfExpertSetupCard
+          defaultName={user?.displayName ?? ""}
+          defaultRegion={user?.region ?? null}
+        />
+      )}
+
+      {/* Pocket List Shortcut */}
+      <Link
+        href="/pocket"
+        className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 transition hover:border-teal-400"
+      >
+        <div className="flex items-center gap-2.5">
+          <BookmarkCheck className="h-4 w-4 text-teal-700" />
+          <span className="text-sm font-bold text-slate-900">
+            我推薦的熟人名單（{pocketCount}）
+          </span>
+        </div>
+        <ChevronRight className="h-4 w-4 text-slate-400" />
+      </Link>
+
+      {/* Friends & Invite */}
       <FriendInviteCard
         userId={session.user.id}
         displayName={user?.displayName}
         friends={friends}
       />
 
+      {/* Unlocked Passes */}
       {unlockedPasses.length > 0 && (
-        <section className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="text-sm font-bold text-slate-900">
-            我解鎖的熟人引薦憑證（{unlockedPasses.length}）
+        <section className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
+          <h2 className="text-xs font-bold text-slate-700">
+            已聯絡的專家憑證（{unlockedPasses.length}）
           </h2>
           <ul className="divide-y divide-slate-100">
             {unlockedPasses.map((pass) => (
               <li
                 key={pass.leadId}
-                className="flex items-center justify-between gap-2 py-2.5 text-xs"
+                className="flex items-center justify-between gap-2 py-2 text-xs"
               >
-                <div className="min-w-0">
-                  <div className="truncate font-semibold text-slate-900">
-                    {pass.providerName}
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    憑證 {pass.passCode} · 引薦：{pass.connectorNames.join(" → ")}
-                  </div>
-                </div>
+                <span className="truncate font-semibold text-slate-900">
+                  {pass.providerName}
+                </span>
                 <Link
                   href={`/pass/${pass.passCode}`}
-                  className="shrink-0 rounded-lg bg-teal-50 px-2.5 py-1 font-semibold text-teal-800 hover:bg-teal-100"
+                  className="shrink-0 font-semibold text-teal-700"
                 >
                   查看 →
                 </Link>
@@ -101,8 +140,6 @@ export default async function ProfilePage() {
         </section>
       )}
 
-      {claimedProvider && <ClaimedProviderCard provider={claimedProvider} />}
-
       <form
         action={async () => {
           "use server";
@@ -111,9 +148,9 @@ export default async function ProfilePage() {
       >
         <button
           type="submit"
-          className="w-full rounded-xl border border-slate-200 bg-white py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+          className="w-full rounded-2xl border border-slate-200 bg-white py-3 text-xs font-semibold text-slate-500 hover:bg-slate-100"
         >
-          登出帳號
+          登出
         </button>
       </form>
     </div>

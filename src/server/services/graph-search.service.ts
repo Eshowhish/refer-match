@@ -24,6 +24,7 @@ interface RawSearchRow {
   connectorIds: string[];
   connectorNames: string[];
   networkEndorsementCount: number;
+  isSelfExpert: boolean;
   unlockedPassCode: string | null;
 }
 
@@ -61,9 +62,24 @@ export class GraphSearchService {
             e."comment",
             e."createdAt" AS "endorsedAt",
             ARRAY[u1."id"] AS "connectorIds",
-            ARRAY[u1."displayName"] AS "connectorNames"
+            ARRAY[u1."displayName"] AS "connectorNames",
+            false AS "isSelfExpert"
           FROM "Friendship" f1
           INNER JOIN "Endorsement" e ON e."referrerUserId" = f1."friendId"
+          INNER JOIN "User" u1 ON u1."id" = f1."friendId"
+          WHERE f1."userId" = ${seekerUserId}
+          UNION ALL
+          SELECT
+            p."id" AS "providerId",
+            1::int AS degree,
+            'PERSONALLY_HIRED'::text AS tier,
+            ''::text AS "comment",
+            p."createdAt" AS "endorsedAt",
+            ARRAY[u1."id"] AS "connectorIds",
+            ARRAY[u1."displayName"] AS "connectorNames",
+            true AS "isSelfExpert"
+          FROM "Friendship" f1
+          INNER JOIN "ProviderProfile" p ON p."claimedByUserId" = f1."friendId"
           INNER JOIN "User" u1 ON u1."id" = f1."friendId"
           WHERE f1."userId" = ${seekerUserId}
         ),
@@ -75,10 +91,32 @@ export class GraphSearchService {
             e."comment",
             e."createdAt" AS "endorsedAt",
             ARRAY[u1."id", u2."id"] AS "connectorIds",
-            ARRAY[u1."displayName", u2."displayName"] AS "connectorNames"
+            ARRAY[u1."displayName", u2."displayName"] AS "connectorNames",
+            false AS "isSelfExpert"
           FROM "Friendship" f1
           INNER JOIN "Friendship" f2 ON f2."userId" = f1."friendId"
           INNER JOIN "Endorsement" e ON e."referrerUserId" = f2."friendId"
+          INNER JOIN "User" u1 ON u1."id" = f1."friendId"
+          INNER JOIN "User" u2 ON u2."id" = f2."friendId"
+          WHERE f1."userId" = ${seekerUserId}
+            AND f2."friendId" <> ${seekerUserId}
+            AND NOT EXISTS (
+              SELECT 1 FROM "Friendship" fx
+              WHERE fx."userId" = ${seekerUserId} AND fx."friendId" = f2."friendId"
+            )
+          UNION ALL
+          SELECT
+            p."id" AS "providerId",
+            2::int AS degree,
+            'PERSONALLY_HIRED'::text AS tier,
+            ''::text AS "comment",
+            p."createdAt" AS "endorsedAt",
+            ARRAY[u1."id", u2."id"] AS "connectorIds",
+            ARRAY[u1."displayName", u2."displayName"] AS "connectorNames",
+            true AS "isSelfExpert"
+          FROM "Friendship" f1
+          INNER JOIN "Friendship" f2 ON f2."userId" = f1."friendId"
+          INNER JOIN "ProviderProfile" p ON p."claimedByUserId" = f2."friendId"
           INNER JOIN "User" u1 ON u1."id" = f1."friendId"
           INNER JOIN "User" u2 ON u2."id" = f2."friendId"
           WHERE f1."userId" = ${seekerUserId}
@@ -120,6 +158,7 @@ export class GraphSearchService {
         re."connectorIds",
         re."connectorNames",
         re."networkEndorsementCount",
+        re."isSelfExpert",
         (
           SELECT rl."passCode"
           FROM "ReferralLead" rl
@@ -159,6 +198,7 @@ export class GraphSearchService {
       connectorIds: row.connectorIds,
       connectorNames: row.connectorNames,
       networkEndorsementCount: row.networkEndorsementCount,
+      isSelfExpert: Boolean(row.isSelfExpert),
       isUnlockedByMe: Boolean(row.unlockedPassCode),
       unlockedPassCode: row.unlockedPassCode ?? null,
     }));

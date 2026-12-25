@@ -18,6 +18,7 @@ export interface ProviderSearchResultDTO {
   connectorIds: string[];
   connectorNames: string[];
   networkEndorsementCount: number;
+  isSelfExpert: boolean;
   isUnlockedByMe: boolean;
   unlockedPassCode: string | null;
 }

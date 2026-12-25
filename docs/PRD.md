@@ -1,8 +1,12 @@
 # Product Requirements Document (PRD): ReferMatch (熟人推薦技能媒合平台)
 
-- **Version**: v1.0 (MVP)
-- **Status**: Draft Approved via Discovery Interview
-- **Target Carrier**: Mobile-First Web App (PWA) + Frictionless LINE Web Sharing
+- **Version**: v2.0 (Minimalist Dual-Entry UX: 找專家 / 找案子)
+- **Status**: Live on Railway + LINE OA/LIFF
+- **Target Carrier**: Mobile-First Web App (PWA) + LINE Official Account & LIFF
+
+### V2 UX Simplification Principles
+- **Dual-Entry Home Screen**: Users see only two primary choices on entry — **找專家** (discover 1st/2nd-degree experts or broadcast a LINE request) and **找案子** (browse 1st/2nd-degree open needs to self-pitch or refer a trusted expert).
+- **Everyone Can Be an Expert**: Users can publish their own expertise profile (`claimedByUserId` on `ProviderProfile`) to appear directly in friends' searches and 1-tap self-pitch (`毛遂自薦`) on network jobs, while preserving proxy provider cards for non-digital pros.
 
 ---
 
