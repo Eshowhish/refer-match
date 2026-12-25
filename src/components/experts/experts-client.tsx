@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils";
 
 function getRelationText(item: ProviderSearchResultDTO): string {
   if (item.isMe) return "我的專長名片";
+  if (item.degree === 0) return "我推薦的口袋名單";
   if (item.isSelfExpert) {
     return item.degree === 1
       ? "好友本人專長"
@@ -420,6 +421,13 @@ export function ExpertsClient({
                   className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-slate-900 text-sm font-semibold text-white dark:bg-teal-600"
                 >
                   管理我的專長名片
+                </Link>
+              ) : selectedExpert.degree === 0 ? (
+                <Link
+                  href="/pocket"
+                  className="flex min-h-12 w-full items-center justify-center rounded-2xl bg-slate-900 text-sm font-semibold text-white dark:bg-teal-600"
+                >
+                  在我的口袋名單中管理
                 </Link>
               ) : selectedExpert.unlockedPassCode ? (
                 <Link

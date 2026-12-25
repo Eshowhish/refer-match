@@ -79,6 +79,19 @@ export class GraphSearchService {
           FROM "ProviderProfile" p
           INNER JOIN "User" u ON u."id" = p."claimedByUserId"
           WHERE p."claimedByUserId" = ${seekerUserId}
+          UNION ALL
+          SELECT
+            e."providerId",
+            0::int AS degree,
+            e."tier"::text AS tier,
+            e."comment",
+            e."createdAt" AS "endorsedAt",
+            ARRAY[u."id"] AS "connectorIds",
+            ARRAY[u."displayName"] AS "connectorNames",
+            false AS "isSelfExpert"
+          FROM "Endorsement" e
+          INNER JOIN "User" u ON u."id" = e."referrerUserId"
+          WHERE e."referrerUserId" = ${seekerUserId}
         ),
         deg1_edges AS (
           SELECT
@@ -227,7 +240,7 @@ export class GraphSearchService {
       connectorNames: row.connectorNames,
       networkEndorsementCount: row.networkEndorsementCount,
       isSelfExpert: Boolean(row.isSelfExpert),
-      isMe: row.degree === 0,
+      isMe: row.degree === 0 && Boolean(row.isSelfExpert),
       isUnlockedByMe: Boolean(row.unlockedPassCode),
       unlockedPassCode: row.unlockedPassCode ?? null,
     }));

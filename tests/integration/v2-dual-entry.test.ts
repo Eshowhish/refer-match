@@ -97,6 +97,17 @@ describe("V2 Dual-Entry: Self-Expert Discovery, Network Jobs Wall & Self-Pitch",
     expect(
       plumberByChineseKeyword.some((r) => r.categories.includes("plumbing_electrical"))
     ).toBe(true);
+
+    // User's own pocket-list endorsed providers also appear in their own 找專家 search (degree 0, not isMe)
+    const ownPocketSearch = await searchService.searchTrustedNetwork({
+      seekerUserId: "user_hua",
+      keyword: "陳師傅",
+    });
+    const ownEndorsed = ownPocketSearch.find((r) => r.name === "陳師傅 - 竹北水電");
+    expect(ownEndorsed).toBeDefined();
+    expect(ownEndorsed?.degree).toBe(0);
+    expect(ownEndorsed?.isMe).toBe(false);
+    expect(ownEndorsed?.isSelfExpert).toBe(false);
   });
 
   it("lists 1st/2nd-degree network jobs in 找案子 and supports self-pitching", async () => {
