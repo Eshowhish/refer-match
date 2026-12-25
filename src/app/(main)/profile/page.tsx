@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, BookmarkCheck, ChevronRight } from "lucide-react";
+import { BookmarkCheck, ChevronRight } from "lucide-react";
 import { auth, signOut } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { providerService } from "@/server/services/provider.service";
@@ -36,18 +36,7 @@ export default async function ProfilePage() {
     ]);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <Link
-          href="/"
-          aria-label="返回首頁"
-          className="rounded-full p-1.5 text-slate-500 hover:bg-slate-200/60"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Link>
-        <h1 className="text-lg font-bold text-slate-900">我的</h1>
-      </div>
-
+    <div className="space-y-4 pb-safe">
       {/* User Summary */}
       <div className="rounded-2xl border border-slate-200 bg-white p-5">
         <div className="flex items-center justify-between">

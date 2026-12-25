@@ -76,9 +76,9 @@ export function SettingsSheetButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="設定"
-        className="rounded-full p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+        className="flex h-11 w-11 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 active:scale-95"
       >
-        <Settings className="h-4 w-4" />
+        <Settings className="h-5 w-5" />
       </button>
 
       <BottomSheet open={open} title="設定" onClose={() => setOpen(false)}>
