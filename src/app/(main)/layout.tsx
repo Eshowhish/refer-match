@@ -5,6 +5,7 @@ import { auth } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { notificationService } from "@/server/services/notification.service";
 import { Avatar } from "@/components/ui/avatar";
+import { SettingsSheetButton } from "@/components/settings/settings-sheet-button";
 
 export default async function MainLayout({
   children,
@@ -39,7 +40,8 @@ export default async function MainLayout({
         </Link>
 
         {currentUser ? (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1">
+            <SettingsSheetButton />
             <Link
               href="/notifications"
               aria-label="通知"
@@ -62,12 +64,15 @@ export default async function MainLayout({
             </Link>
           </div>
         ) : (
-          <Link
-            href="/login"
-            className="rounded-full bg-teal-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
-          >
-            登入
-          </Link>
+          <div className="flex items-center gap-1.5">
+            <SettingsSheetButton />
+            <Link
+              href="/login"
+              className="rounded-full bg-teal-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
+            >
+              登入
+            </Link>
+          </div>
         )}
       </header>
 

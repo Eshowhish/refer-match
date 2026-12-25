@@ -16,6 +16,8 @@ export const viewport: Viewport = {
   themeColor: "#0f766e",
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("refermatch-theme")||"system";var d=t==="dark"||(t==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);}catch(e){}})();`;
+
 export default async function RootLayout({
   children,
 }: Readonly<{
@@ -25,7 +27,10 @@ export default async function RootLayout({
   const liffId = process.env.NEXT_PUBLIC_LIFF_ID?.trim() || null;
 
   return (
-    <html lang="zh-TW">
+    <html lang="zh-TW" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-dvh bg-slate-100 text-slate-900">
         <LiffAutoLogin
           isAuthenticated={Boolean(session?.user?.id)}
