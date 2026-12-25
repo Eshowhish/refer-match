@@ -12,13 +12,14 @@ export interface ProviderSearchResultDTO {
   claimStatus: ClaimStatus;
   hasPhone: boolean;
   hasLineContact: boolean;
-  degree: 1 | 2;
+  degree: 0 | 1 | 2;
   tier: EndorsementTier;
   comment: string;
   connectorIds: string[];
   connectorNames: string[];
   networkEndorsementCount: number;
   isSelfExpert: boolean;
+  isMe: boolean;
   isUnlockedByMe: boolean;
   unlockedPassCode: string | null;
 }

@@ -81,6 +81,22 @@ describe("V2 Dual-Entry: Self-Expert Discovery, Network Jobs Wall & Self-Pitch",
     expect(found2?.degree).toBe(2);
     expect(found2?.isSelfExpert).toBe(true);
     expect(foundOut).toBeUndefined();
+
+    // Self-expert can also find themselves directly in search
+    const selfSearch = await searchService.searchTrustedNetwork({
+      seekerUserId: friend1.id,
+      keyword: "網站",
+    });
+    expect(selfSearch.some((r) => r.providerId === p1.id && r.isMe)).toBe(true);
+
+    // Chinese keyword matches preset category label (e.g., "水電" -> "plumbing_electrical")
+    const plumberByChineseKeyword = await searchService.searchTrustedNetwork({
+      seekerUserId: "user_ming",
+      keyword: "水電",
+    });
+    expect(
+      plumberByChineseKeyword.some((r) => r.categories.includes("plumbing_electrical"))
+    ).toBe(true);
   });
 
   it("lists 1st/2nd-degree network jobs in 找案子 and supports self-pitching", async () => {

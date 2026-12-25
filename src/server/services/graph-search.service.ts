@@ -1,5 +1,6 @@
 import { ClaimStatus, EndorsementTier, Prisma, PrismaClient } from "@prisma/client";
 import { prisma as defaultPrisma } from "@/server/db";
+import { SERVICE_CATEGORIES } from "@/lib/taxonomy";
 import type { ProviderSearchResultDTO } from "@/server/dto/search.dto";
 
 export interface SearchProvidersInput {
@@ -48,12 +49,37 @@ export class GraphSearchService {
       ? Prisma.sql`AND ${serviceArea} = ANY(p."serviceAreas")`
       : Prisma.empty;
 
+    const matchingPresetCategoryIds = keyword
+      ? SERVICE_CATEGORIES.filter(
+          (c) =>
+            c.label.toLowerCase().includes(keyword.toLowerCase()) ||
+            c.description.toLowerCase().includes(keyword.toLowerCase()) ||
+            c.id.toLowerCase().includes(keyword.toLowerCase())
+        ).map((c) => c.id)
+      : [];
+
     const keywordFilter = keyword
-      ? Prisma.sql`AND (p."name" ILIKE ${`%${keyword}%`} OR EXISTS (SELECT 1 FROM unnest(p."categories") AS cat WHERE cat ILIKE ${`%${keyword}%`}))`
+      ? matchingPresetCategoryIds.length > 0
+        ? Prisma.sql`AND (p."name" ILIKE ${`%${keyword}%`} OR p."categories" && ${matchingPresetCategoryIds}::text[] OR EXISTS (SELECT 1 FROM unnest(p."categories") AS cat WHERE cat ILIKE ${`%${keyword}%`}))`
+        : Prisma.sql`AND (p."name" ILIKE ${`%${keyword}%`} OR EXISTS (SELECT 1 FROM unnest(p."categories") AS cat WHERE cat ILIKE ${`%${keyword}%`}))`
       : Prisma.empty;
 
     const rows = await this.db.$queryRaw<RawSearchRow[]>(Prisma.sql`
       WITH
+        self_edge AS (
+          SELECT
+            p."id" AS "providerId",
+            0::int AS degree,
+            'PERSONALLY_HIRED'::text AS tier,
+            ''::text AS "comment",
+            p."createdAt" AS "endorsedAt",
+            ARRAY[u."id"] AS "connectorIds",
+            ARRAY[u."displayName"] AS "connectorNames",
+            true AS "isSelfExpert"
+          FROM "ProviderProfile" p
+          INNER JOIN "User" u ON u."id" = p."claimedByUserId"
+          WHERE p."claimedByUserId" = ${seekerUserId}
+        ),
         deg1_edges AS (
           SELECT
             e."providerId",
@@ -127,6 +153,8 @@ export class GraphSearchService {
             )
         ),
         all_edges AS (
+          SELECT * FROM self_edge
+          UNION ALL
           SELECT * FROM deg1_edges
           UNION ALL
           SELECT * FROM deg2_edges
@@ -192,13 +220,14 @@ export class GraphSearchService {
       claimStatus: row.claimStatus,
       hasPhone: Boolean(row.hasPhone),
       hasLineContact: Boolean(row.hasLineContact),
-      degree: row.degree === 1 ? 1 : 2,
+      degree: row.degree === 0 ? 0 : row.degree === 1 ? 1 : 2,
       tier: row.tier,
       comment: row.comment,
       connectorIds: row.connectorIds,
       connectorNames: row.connectorNames,
       networkEndorsementCount: row.networkEndorsementCount,
       isSelfExpert: Boolean(row.isSelfExpert),
+      isMe: row.degree === 0,
       isUnlockedByMe: Boolean(row.unlockedPassCode),
       unlockedPassCode: row.unlockedPassCode ?? null,
     }));
