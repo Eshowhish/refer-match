@@ -176,15 +176,15 @@ export function ExpertsClient({
         </form>
 
         {/* Horizontal Category Chips */}
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+        <div className="flex gap-1.5 overflow-x-auto px-0.5 py-1">
           <button
             type="button"
             onClick={() => updateFilters({ category: "" })}
             className={cn(
-              "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
+              "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition",
               !initialCategory
-                ? "bg-slate-900 text-white"
-                : "bg-white text-slate-600 ring-1 ring-slate-200"
+                ? "border-slate-900 bg-slate-900 text-white dark:border-teal-600 dark:bg-teal-600"
+                : "border-slate-200 bg-white text-slate-600"
             )}
           >
             全部
@@ -195,10 +195,10 @@ export function ExpertsClient({
               type="button"
               onClick={() => updateFilters({ category: cat.id })}
               className={cn(
-                "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
+                "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition",
                 initialCategory === cat.id
-                  ? "bg-teal-700 text-white"
-                  : "bg-white text-slate-600 ring-1 ring-slate-200"
+                  ? "border-teal-700 bg-teal-700 text-white"
+                  : "border-slate-200 bg-white text-slate-600"
               )}
             >
               {cat.label}
@@ -210,10 +210,10 @@ export function ExpertsClient({
               type="button"
               onClick={() => updateFilters({ category: custom })}
               className={cn(
-                "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition",
+                "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition",
                 initialCategory === custom
-                  ? "bg-teal-700 text-white"
-                  : "bg-teal-50 text-teal-800 ring-1 ring-teal-200"
+                  ? "border-teal-700 bg-teal-700 text-white"
+                  : "border-teal-200 bg-teal-50 text-teal-800"
               )}
             >
               #{custom}
