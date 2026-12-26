@@ -57,8 +57,9 @@ describe("M3 Social Graph & 1st/2nd-Degree Search", () => {
       expect("phone" in item).toBe(false);
       expect("lineContact" in item).toBe(false);
       expect("hiddenTrustScore" in item).toBe(false);
-      expect(item.hasPhone).toBe(true);
     }
+    expect(deg1?.hasPhone).toBe(true);
+    expect(deg2?.hasPhone).toBe(true);
   });
 
   it("filters by category, serviceArea, and keyword", async () => {

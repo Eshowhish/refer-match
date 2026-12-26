@@ -108,6 +108,7 @@ export default async function ReferralPassPage({
           <PassActionsClient
             phone={pass.provider.phone}
             lineContact={pass.provider.lineContact}
+            connectorNames={pass.connectorNames}
             copyableMessage={pass.copyableMessage}
             isSeekerViewer={pass.isSeekerViewer}
           />

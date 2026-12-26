@@ -285,6 +285,11 @@ export function PocketListClient({
                       LINE: {item.provider.lineContact}
                     </span>
                   )}
+                  {!item.provider.phone && !item.provider.lineContact && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
+                      🤝 未填聯絡方式（由你協助牽線）
+                    </span>
+                  )}
                 </div>
 
                 {/* Endorsement comment */}

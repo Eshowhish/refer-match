@@ -39,8 +39,13 @@ export function buildCopyablePassMessage(params: {
   seekerName: string;
   connectorNames: string[];
   passCode: string;
+  hasDirectContact?: boolean;
 }): string {
   const banner = buildTrustBannerText(params.connectorNames);
+  if (params.hasDirectContact === false) {
+    const firstConnector = params.connectorNames[0] ?? "朋友";
+    return `${firstConnector} 你好！我在 ReferMatch 看到熟人推薦的「${params.providerName}」（引薦編號：${params.passCode}）。\n因為上面沒有直接聯絡方式，方便幫我牽線介紹或傳一下聯絡資訊嗎？謝謝你！`;
+  }
   return `${params.providerName} 您好，我是 ${params.seekerName}！\n我是透過 ReferMatch 熟人推薦找到您的（${banner}）。\n這是我的熟人引薦憑證編號：${params.passCode}\n想請問您近期方便安排服務嗎？謝謝您！`;
 }
 
@@ -178,11 +183,12 @@ export class UnlockPassService {
         providerName: string;
         passCode: string;
       };
+      const hasDirectContact = match.hasPhone || match.hasLineContact;
+      const pushMessage = hasDirectContact
+        ? `【ReferMatch 熟人引薦通知】\n${ctx.seekerName} 透過你的推薦解鎖了「${ctx.providerName}」（憑證編號：${ctx.passCode}）。\n待對方完工給好評後，系統將自動發放感謝咖啡金點數給你！`
+        : `【ReferMatch 熟人牽線請求】\n${ctx.seekerName} 想透過你認識「${ctx.providerName}」（憑證編號：${ctx.passCode}）。\n因為名片尚未填寫電話或 LINE ID，請協助幫他們拉群或轉傳聯絡資訊！`;
       void lineMessagingService
-        .pushTextToUsers(
-          ctx.connectorIds,
-          `【ReferMatch 熟人引薦通知】\n${ctx.seekerName} 透過你的推薦解鎖了「${ctx.providerName}」（憑證編號：${ctx.passCode}）。\n待對方完工給好評後，系統將自動發放感謝咖啡金點數給你！`
-        )
+        .pushTextToUsers(ctx.connectorIds, pushMessage)
         .catch(() => {});
     }
 
@@ -236,12 +242,16 @@ export class UnlockPassService {
     );
 
     const isSeekerViewer = viewerUserId === lead.seeker.id;
+    const hasDirectContact = Boolean(
+      lead.provider.phone || lead.provider.lineContact
+    );
     const trustBannerText = buildTrustBannerText(connectorNames);
     const copyableMessage = buildCopyablePassMessage({
       providerName: lead.provider.name,
       seekerName: lead.seeker.displayName,
       connectorNames,
       passCode: lead.passCode,
+      hasDirectContact,
     });
 
     return {

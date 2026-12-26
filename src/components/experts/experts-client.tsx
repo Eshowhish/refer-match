@@ -372,10 +372,17 @@ export function ExpertsClient({
             </div>
 
             {!selectedExpert.isMe && !selectedExpert.isSelfExpert && (
-              <div className="inline-block rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
-                {selectedExpert.tier === EndorsementTier.PERSONALLY_HIRED
-                  ? "★ 推薦人親自雇用過"
-                  : "推薦人認識但尚未雇用"}
+              <div className="flex flex-wrap gap-1.5">
+                <span className="inline-block rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
+                  {selectedExpert.tier === EndorsementTier.PERSONALLY_HIRED
+                    ? "★ 推薦人親自雇用過"
+                    : "推薦人認識但尚未雇用"}
+                </span>
+                {!selectedExpert.hasPhone && !selectedExpert.hasLineContact && (
+                  <span className="inline-block rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+                    🤝 由推薦人協助牽線
+                  </span>
+                )}
               </div>
             )}
 
@@ -447,7 +454,9 @@ export function ExpertsClient({
                 >
                   {isPending && unlockingId === selectedExpert.providerId
                     ? "產生熟人引薦憑證中..."
-                    : "取得聯絡方式與熟人引薦憑證"}
+                    : !selectedExpert.hasPhone && !selectedExpert.hasLineContact
+                      ? "請推薦人協助牽線介紹"
+                      : "取得聯絡方式與熟人引薦憑證"}
                 </button>
               )}
             </div>

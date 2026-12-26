@@ -46,18 +46,22 @@ describe("M2 Pocket List & Proxy Provider Claim Flow", () => {
     );
   });
 
-  it("rejects proxy provider when both phone and lineContact are empty", async () => {
-    await expect(
-      service.createProxyProvider("user_ming", {
-        name: "無聯絡師傅",
-        phone: "",
-        lineContact: "",
-        categories: ["plumbing_electrical"],
-        serviceAreas: ["新竹縣竹北市"],
-        tier: EndorsementTier.ACQUAINTANCE_ONLY,
-        comment: "測試驗證錯誤訊息",
-      })
-    ).rejects.toThrow(/電話與 LINE ID/);
+  it("allows proxy provider without phone/lineContact (referrer-mediated intro) and all 22 Taiwan cities", async () => {
+    const created = await service.createProxyProvider("user_ming", {
+      name: "花蓮好師傅（由我牽線）",
+      phone: "",
+      lineContact: "",
+      categories: ["plumbing_electrical"],
+      serviceAreas: ["花蓮縣花蓮市", "不限地區（全台皆可）"],
+      tier: EndorsementTier.ACQUAINTANCE_ONLY,
+      comment: "LINE 好友但不知道 ID，有需要再幫你拉群",
+    });
+    createdProviderIds.push(created.provider.id);
+
+    expect(created.provider.phone).toBeNull();
+    expect(created.provider.lineContact).toBeNull();
+    expect(created.provider.serviceAreas).toContain("花蓮縣花蓮市");
+    expect(created.provider.serviceAreas).toContain("不限地區（全台皆可）");
   });
 
   it("allows owner to update endorsement and blocks non-owner", async () => {

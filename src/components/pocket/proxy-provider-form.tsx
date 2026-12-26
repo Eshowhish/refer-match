@@ -217,32 +217,37 @@ export function ProxyProviderForm({
             )}
           </div>
 
-          {/* Contact */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-700">
-                聯絡電話
-              </label>
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="0912-345-678"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-600"
-              />
+          {/* Contact (Optional — falls back to referrer-mediated intro) */}
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700">
+                  聯絡電話（選填）
+                </label>
+                <input
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="0912-345-678"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-600"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="block text-xs font-semibold text-slate-700">
+                  LINE ID（選填）
+                </label>
+                <input
+                  type="text"
+                  value={lineContact}
+                  onChange={(e) => setLineContact(e.target.value)}
+                  placeholder="不知道可留空"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-600"
+                />
+              </div>
             </div>
-            <div className="space-y-1">
-              <label className="block text-xs font-semibold text-slate-700">
-                LINE ID
-              </label>
-              <input
-                type="text"
-                value={lineContact}
-                onChange={(e) => setLineContact(e.target.value)}
-                placeholder="選填（與電話擇一）"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-teal-600"
-              />
-            </div>
+            <p className="text-[11px] text-slate-400">
+              有填寫可讓熟人一鍵聯絡；若暫時不知道可留空，屆時將通知你協助牽線介紹。
+            </p>
           </div>
         </>
       )}
