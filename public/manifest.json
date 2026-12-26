@@ -1,7 +1,7 @@
 {
-  "name": "ReferMatch 熟人推薦技能媒合",
-  "short_name": "ReferMatch",
-  "description": "從一度與二度熟人口袋名單找到值得信賴的在地好師傅",
+  "name": "小牽｜熟人牽線小幫手",
+  "short_name": "小牽",
+  "description": "你的熟人牽線小幫手，從朋友的口袋名單找到最放心的好手",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f8fafc",

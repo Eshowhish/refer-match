@@ -47,7 +47,7 @@ export default async function OpenGraphImage({
   const footerLeft = "點擊直接推薦認識的師傅，或幫轉傳給朋友";
   const footerRight = "免下載 App";
 
-  const combinedText = `${categoryLabel}${areaLabel}${headline}${badgeText}${footerLeft}${footerRight}ReferMatchR`;
+  const combinedText = `${categoryLabel}${areaLabel}${headline}${badgeText}${footerLeft}${footerRight}小牽`;
   const fontData = await loadNotoSansTCSubset(combinedText);
 
   return new ImageResponse(
@@ -98,7 +98,7 @@ export default async function OpenGraphImage({
             >
               R
             </div>
-            <span>ReferMatch</span>
+            <span>小牽</span>
           </div>
           <div
             style={{

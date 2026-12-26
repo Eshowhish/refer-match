@@ -4,8 +4,8 @@ import { LiffAutoLogin } from "@/components/liff/liff-auto-login";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "ReferMatch｜熟人推薦技能媒合",
-  description: "從一度與二度熟人口袋名單找到值得信賴的在地好師傅",
+  title: "小牽｜你的熟人牽線小幫手",
+  description: "從好友圈的真實口碑找到放心好手，或讓朋友幫你牽線接案",
   manifest: "/manifest.json",
 };
 

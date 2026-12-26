@@ -15,11 +15,11 @@ export async function generateMetadata({
   const preview = await friendshipService.getInvitePreview(inviterId);
 
   if (!preview.inviter) {
-    return { title: "好友邀請無效｜ReferMatch" };
+    return { title: "好友邀請無效｜小牽" };
   }
 
   return {
-    title: `${preview.inviter.displayName} 邀請你加入 ReferMatch 熟人圈`,
+    title: `${preview.inviter.displayName} 邀請你加入小牽熟人圈`,
     description: `成為 ${preview.inviter.displayName} 的熟人好友，立即搜尋彼此與好友圈推薦的在地好師傅。`,
   };
 }
@@ -61,7 +61,7 @@ export default async function InvitePage({
       <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="space-y-2 text-center">
           <span className="inline-block rounded-full bg-teal-50 px-3 py-1 text-[11px] font-semibold text-teal-800">
-            ReferMatch 熟人好友邀請
+            小牽・熟人好友邀請
           </span>
           <h1 className="text-xl font-bold text-slate-900">
             {inviter.displayName} 邀請你互通口袋名單

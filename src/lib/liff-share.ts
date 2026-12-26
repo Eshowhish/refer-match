@@ -66,7 +66,7 @@ export async function shareRequestCardViaLine(params: {
               contents: [
                 {
                   type: "text",
-                  text: "ReferMatch 熟人求推薦卡",
+                  text: "小牽・熟人求推薦卡",
                   color: "#ccfbf1",
                   size: "xs",
                   weight: "bold",
@@ -148,7 +148,7 @@ export async function shareFriendInviteViaLine(params: {
       await liff.shareTargetPicker([
         {
           type: "flex",
-          altText: `${sender} 邀請你加入 ReferMatch 熟人圈，互通好師傅口袋名單！`,
+          altText: `${sender} 邀請你加入小牽熟人圈，一起互通好手口袋名單！`,
           contents: {
             type: "bubble",
             header: {
@@ -159,7 +159,7 @@ export async function shareFriendInviteViaLine(params: {
               contents: [
                 {
                   type: "text",
-                  text: "ReferMatch 熟人好友邀請",
+                  text: "小牽・熟人好友邀請",
                   color: "#ccfbf1",
                   size: "xs",
                   weight: "bold",
@@ -212,7 +212,7 @@ export async function shareFriendInviteViaLine(params: {
     }
   }
 
-  const text = `${sender} 邀請你加入 ReferMatch 熟人圈，一起互通我們合作過的好師傅口袋名單：\n${url}`;
+  const text = `${sender} 邀請你加入小牽熟人圈，一起互通我們合作過的好手口袋名單：\n${url}`;
   window.open(
     `https://line.me/R/msg/text/?${encodeURIComponent(text)}`,
     "_blank",

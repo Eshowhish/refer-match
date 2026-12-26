@@ -17,11 +17,11 @@ export async function generateMetadata({
   const card = await requestCardService.getPublicRequestCard(token);
 
   if (!card) {
-    return { title: "找不到此求推薦卡｜ReferMatch" };
+    return { title: "找不到此求推薦卡｜小牽" };
   }
 
   const catLabel = getCategoryLabel(card.category);
-  const title = `${card.seeker.displayName} 正在${card.serviceArea}找「${catLabel}」好師傅｜ReferMatch`;
+  const title = `${card.seeker.displayName} 正在${card.serviceArea}找「${catLabel}」好手｜小牽`;
   const description = `${card.description} — 有認識值得信賴的師傅嗎？免裝 App 直接推薦或幫轉傳！`;
 
   return {
@@ -63,7 +63,7 @@ export default async function PublicRequestCardPage({
             href="/"
             className="mt-4 inline-block rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white"
           >
-            前往 ReferMatch 首頁
+            前往小牽首頁
           </Link>
         </div>
       </main>
@@ -81,7 +81,7 @@ export default async function PublicRequestCardPage({
     <main className="flex flex-1 flex-col gap-5 px-4 py-6">
       <div className="flex items-center justify-between">
         <Link href="/" className="text-xs font-bold text-teal-800">
-          ReferMatch 熟人求推薦卡
+          小牽・熟人求推薦卡
         </Link>
         {card.viaUser && (
           <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-800">

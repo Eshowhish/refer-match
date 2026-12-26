@@ -326,7 +326,7 @@ export class RequestCardService {
       void lineMessagingService
         .pushTextToUsers(
           [request.seekerUserId],
-          `【ReferMatch 求推薦卡有回覆囉！】\n${recommender?.displayName ?? "熟人好友"} 推薦了「${provider.name}」給你，快打開 ReferMatch 查看並解鎖聯絡方式！`
+          `【小牽・求推薦卡有回覆囉！】\n${recommender?.displayName ?? "熟人好友"} 推薦了「${provider.name}」給你，快打開小牽查看並聯絡吧！`
         )
         .catch(() => {});
 
@@ -407,7 +407,7 @@ export class RequestCardService {
       void lineMessagingService
         .pushTextToUsers(
           [request.seekerUserId],
-          `【ReferMatch 求推薦卡有回覆囉！】\n${endorsement.referrer.displayName} 推薦了「${endorsement.provider.name}」給你，快打開 ReferMatch 查看並解鎖聯絡方式！`
+          `【小牽・求推薦卡有回覆囉！】\n${endorsement.referrer.displayName} 推薦了「${endorsement.provider.name}」給你，快打開小牽查看並聯絡吧！`
         )
         .catch(() => {});
 
@@ -644,7 +644,7 @@ export class RequestCardService {
       void lineMessagingService
         .pushTextToUsers(
           [info.seekerUserId],
-          `【ReferMatch 毛遂自薦】\n熟人 ${info.expertName} 表示可以協助你的需求：「${info.pitch}」，快打開 ReferMatch 查看聯絡方式！`
+          `【小牽・熟人毛遂自薦】\n熟人 ${info.expertName} 表示可以幫你的忙：「${info.pitch}」，快打開小牽查看聯絡方式！`
         )
         .catch(() => {});
     }

@@ -17,11 +17,11 @@ export async function generateMetadata({
   const { code } = await params;
   const pass = await unlockPassService.getPassByCode(code);
   if (!pass) {
-    return { title: "找不到引薦憑證｜ReferMatch" };
+    return { title: "找不到引薦憑證｜小牽" };
   }
   return {
     title: `熟人引薦憑證 ${pass.passCode}｜${pass.provider.name}`,
-    description: `${pass.trustBannerText} — ReferMatch 熟人推薦技能媒合`,
+    description: `${pass.trustBannerText} — 小牽・你的熟人牽線小幫手`,
   };
 }
 
@@ -68,7 +68,7 @@ export default async function ReferralPassPage({
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-100">
               <ShieldCheck className="h-4 w-4" />
-              ReferMatch 熟人引薦憑證
+              小牽・熟人引薦憑證
             </span>
             <span className="rounded-md bg-white/15 px-2 py-0.5 font-mono text-xs font-bold">
               {pass.passCode}

@@ -130,7 +130,7 @@ export function PublicRequestActions({
           href="/"
           className="inline-block rounded-xl bg-teal-700 px-4 py-2 text-xs font-semibold text-white"
         >
-          回到 ReferMatch 首頁
+          回到小牽首頁
         </Link>
       </div>
     );

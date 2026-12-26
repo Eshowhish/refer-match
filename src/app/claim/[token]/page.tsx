@@ -16,12 +16,12 @@ export async function generateMetadata({
   const preview = await providerService.getClaimPreview(token);
 
   if (!preview.provider) {
-    return { title: "認領連結無效｜ReferMatch" };
+    return { title: "認領連結無效｜小牽" };
   }
 
   return {
-    title: `邀請認領師傅名片：${preview.provider.name}｜ReferMatch`,
-    description: `熟人已在 ReferMatch 推薦了「${preview.provider.name}」，點擊認領並管理你的口碑名片。`,
+    title: `邀請認領名片：${preview.provider.name}｜小牽`,
+    description: `熟人已在小牽推薦了「${preview.provider.name}」，點擊認領並管理你的口碑名片。`,
   };
 }
 
@@ -64,7 +64,7 @@ export default async function ClaimProviderPage({
       <div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="space-y-1 text-center">
           <span className="inline-block rounded-full bg-teal-50 px-3 py-1 text-[11px] font-semibold text-teal-800">
-            ReferMatch 熟人推薦名片認領
+            小牽・熟人推薦名片認領
           </span>
           <h1 className="pt-1 text-xl font-bold text-slate-900">
             {provider.name}
@@ -132,7 +132,7 @@ export default async function ClaimProviderPage({
               href="/"
               className="mt-3 inline-block rounded-lg bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs"
             >
-              前往 ReferMatch 首頁
+              前往小牽首頁
             </Link>
           </div>
         )}

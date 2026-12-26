@@ -45,13 +45,13 @@ export function AppHeader({
         <Link href="/" className="flex items-center gap-2 pl-1.5">
           <Image
             src="/icons/refermatch-icon-512.png"
-            alt="ReferMatch"
-            width={30}
-            height={30}
-            className="rounded-lg"
+            alt="小牽"
+            width={32}
+            height={32}
+            className="rounded-full"
           />
           <span className="text-base font-bold tracking-tight text-slate-900">
-            ReferMatch
+            小牽
           </span>
         </Link>
       )}

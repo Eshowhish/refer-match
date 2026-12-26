@@ -15,18 +15,18 @@ export default async function HomePage() {
       <div className="flex flex-1 flex-col items-center justify-center gap-6 py-10 text-center">
         <Image
           src="/icons/refermatch-icon-512.png"
-          alt="ReferMatch"
-          width={68}
-          height={68}
+          alt="小牽"
+          width={80}
+          height={80}
           priority
-          className="rounded-2xl shadow-sm"
+          className="rounded-full shadow-sm"
         />
         <div className="space-y-1.5">
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
-            熟人找專家，熟人接案子
+            嗨！我是小牽，你的熟人小幫手
           </h1>
           <p className="text-xs text-slate-500">
-            只看好友圈的真實口碑，不踩陌生雷區
+            只看好友圈的真實口碑，幫你把放心好手牽在一起
           </p>
         </div>
         <Link
@@ -53,10 +53,10 @@ export default async function HomePage() {
     <div className="flex flex-1 flex-col justify-center gap-7 py-6">
       <div className="text-center">
         <p className="text-xs font-medium text-slate-400">
-          嗨，{user?.displayName ?? "朋友"}
+          嗨，{user?.displayName ?? "朋友"} 👋
         </p>
         <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-900">
-          今天想做什麼？
+          今天想請小牽幫什麼忙？
         </h1>
       </div>
 

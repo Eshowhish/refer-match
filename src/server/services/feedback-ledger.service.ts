@@ -198,7 +198,7 @@ export class FeedbackLedgerService {
           void lineMessagingService
             .pushTextToUsers(
               [connectorId],
-              `【ReferMatch 感謝咖啡金入帳】\n🎉 你獲得了 +${pointsDelta} 點感謝咖啡金！\n原因：${reason}`
+              `【小牽・感謝咖啡金入帳】\n🎉 你獲得了 +${pointsDelta} 點感謝咖啡金！\n原因：${reason}`
             )
             .catch(() => {});
 

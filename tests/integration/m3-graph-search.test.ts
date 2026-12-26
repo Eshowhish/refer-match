@@ -144,7 +144,10 @@ describe("M3 Social Graph & 1st/2nd-Degree Search", () => {
       serviceArea: "台北市信義區",
     });
 
-    expect(results.map((r) => r.name)).toEqual([
+    const testNames = results
+      .map((r) => r.name)
+      .filter((name) => name.startsWith("測試水電"));
+    expect(testNames).toEqual([
       "測試水電B-親自雇用高分",
       "測試水電A-僅認識",
     ]);

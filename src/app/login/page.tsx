@@ -47,17 +47,17 @@ export default async function LoginPage({
         <div className="space-y-2 text-center">
           <Image
             src="/icons/refermatch-icon-512.png"
-            alt="ReferMatch"
-            width={56}
-            height={56}
+            alt="小牽"
+            width={72}
+            height={72}
             priority
-            className="mx-auto rounded-2xl shadow-sm"
+            className="mx-auto rounded-full shadow-sm"
           />
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            ReferMatch
+            小牽
           </h1>
           <p className="text-sm text-slate-600">
-            熟人推薦技能媒合・從朋友的口袋名單找好師傅
+            你的熟人牽線小幫手・從朋友的口袋名單找放心好手
           </p>
         </div>
 
