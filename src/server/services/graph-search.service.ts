@@ -1,6 +1,10 @@
 import { ClaimStatus, EndorsementTier, Prisma, PrismaClient } from "@prisma/client";
 import { prisma as defaultPrisma } from "@/server/db";
-import { SERVICE_CATEGORIES } from "@/lib/taxonomy";
+import {
+  NATIONWIDE_AREAS,
+  SERVICE_CATEGORIES,
+  extractCityFromArea,
+} from "@/lib/taxonomy";
 import type { ProviderSearchResultDTO } from "@/server/dto/search.dto";
 
 export interface SearchProvidersInput {
@@ -45,9 +49,19 @@ export class GraphSearchService {
       ? Prisma.sql`AND ${category} = ANY(p."categories")`
       : Prisma.empty;
 
-    const areaFilter = serviceArea
-      ? Prisma.sql`AND ${serviceArea} = ANY(p."serviceAreas")`
-      : Prisma.empty;
+    let areaFilter = Prisma.empty;
+    if (serviceArea) {
+      const city = extractCityFromArea(serviceArea);
+      if (city && serviceArea === `${city}全區`) {
+        const prefix = `${city}%`;
+        areaFilter = Prisma.sql`AND (p."serviceAreas" && ${[...NATIONWIDE_AREAS]}::text[] OR EXISTS (SELECT 1 FROM unnest(p."serviceAreas") AS a WHERE a LIKE ${prefix}))`;
+      } else {
+        const matchAreas = city
+          ? [serviceArea, `${city}全區`, ...NATIONWIDE_AREAS]
+          : [serviceArea, ...NATIONWIDE_AREAS];
+        areaFilter = Prisma.sql`AND p."serviceAreas" && ${matchAreas}::text[]`;
+      }
+    }
 
     const matchingPresetCategoryIds = keyword
       ? SERVICE_CATEGORIES.filter(
