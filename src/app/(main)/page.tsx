@@ -51,8 +51,16 @@ export default async function HomePage() {
 
   return (
     <div className="flex flex-1 flex-col justify-center gap-7 py-6">
-      <div className="text-center">
-        <p className="text-xs font-medium text-slate-400">
+      <div className="flex flex-col items-center text-center">
+        <Image
+          src="/icons/refermatch-icon-512.png"
+          alt="小牽"
+          width={64}
+          height={64}
+          priority
+          className="mb-3 rounded-full shadow-xs ring-4 ring-amber-100/80 dark:ring-teal-900/40"
+        />
+        <p className="text-xs font-medium text-slate-500">
           嗨，{user?.displayName ?? "朋友"} 👋
         </p>
         <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-900">

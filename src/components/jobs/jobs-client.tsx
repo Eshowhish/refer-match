@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { EndorsementTier } from "@prisma/client";
 import { Hand, UserCheck, Share2, CheckCircle2 } from "lucide-react";
 import type {
@@ -161,12 +162,19 @@ export function JobsClient({
 
       {tab === "network" ? (
         networkJobs.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-slate-200 bg-white p-8 text-center">
-            <p className="text-sm font-semibold text-slate-800">
-              熟人圈目前沒有待接的案子
+          <div className="flex flex-1 flex-col items-center justify-center gap-2.5 rounded-3xl border border-dashed border-slate-200 bg-white p-8 text-center">
+            <Image
+              src="/icons/refermatch-icon-512.png"
+              alt="小牽"
+              width={56}
+              height={56}
+              className="rounded-full ring-4 ring-amber-100/70 dark:ring-teal-900/40"
+            />
+            <p className="text-sm font-bold text-slate-800">
+              熟人圈目前還沒有待接的案子
             </p>
-            <p className="text-xs text-slate-500">
-              邀請更多 LINE 好友加入，有需求時會第一時間出現在這裡
+            <p className="text-xs leading-relaxed text-slate-500">
+              邀請更多 LINE 好友認識小牽，朋友有需要時就會第一時間出現在這裡！
             </p>
             <Link
               href="/profile"

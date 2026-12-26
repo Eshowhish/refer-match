@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { EndorsementTier } from "@prisma/client";
 import {
@@ -254,7 +255,7 @@ export function ExpertsClient({
               </button>
             ))}
           </div>
-          <div className="pointer-events-none absolute top-0 right-0 h-full w-8 bg-gradient-to-l from-slate-50 to-transparent dark:from-[#0b1220]" />
+          <div className="pointer-events-none absolute top-0 right-0 h-full w-8 bg-gradient-to-l from-[#faf7f2] to-transparent dark:from-[#0b1220]" />
         </div>
       </div>
 
@@ -266,11 +267,18 @@ export function ExpertsClient({
       {/* Readable, Whole-Card Tappable Expert List */}
       {results.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-slate-200 bg-white p-8 text-center">
+          <Image
+            src="/icons/refermatch-icon-512.png"
+            alt="小牽"
+            width={56}
+            height={56}
+            className="rounded-full ring-4 ring-amber-100/70 dark:ring-teal-900/40"
+          />
           <p className="text-base font-bold text-slate-800">
-            熟人圈目前沒有符合的專家
+            熟人圈目前還沒有符合的好手
           </p>
           <p className="text-sm text-slate-500">
-            發個需求給 LINE 好友，讓大家幫你介紹
+            別擔心，讓小牽幫你發張卡問問 LINE 好友！
           </p>
           <button
             type="button"
